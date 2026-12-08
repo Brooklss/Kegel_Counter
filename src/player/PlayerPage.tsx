@@ -12,6 +12,7 @@ import type { Step } from '@/domain/types'
 import { cx } from '@/lib/cx'
 import { platform } from '@/platform'
 import { playDoneCues, playStepCues } from './cues'
+import { instructionFor, progressLabel } from './instructions'
 import { Orb } from './Orb'
 import { RateView } from './RateView'
 import { SummaryView } from './SummaryView'
@@ -28,6 +29,7 @@ export default function PlayerPage() {
   const [sessionId] = useState(uid)
   const [phase, setPhase] = useState<Phase>('intro')
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [howTo, setHowTo] = useState(false)
   const [result, setResult] = useState<PlayerResult | null>(null)
   const [rate, setRate] = useState<RateResult | null>(null)
 
@@ -121,6 +123,15 @@ export default function PlayerPage() {
   const discreet = settings.discreet
   const block = step ? plan.workout.blocks[step.blockIndex] : undefined
   const paused = player.status === 'paused'
+  const ex = step ? EXERCISE_BY_ID[step.exerciseId] : undefined
+  const ins = step && block ? instructionFor(step, block.name, discreet) : null
+  const reps = step && block ? progressLabel(step, block.repsPerSet, block.sets) : null
+  const gettingReady = step?.label === 'Get ready'
+  const nextBlock = block ? plan.workout.blocks[block.index + 1] : undefined
+  const openHowTo = () => {
+    player.pause()
+    setHowTo(true)
+  }
 
   return (
     <div className="fixed inset-0 z-40 bg-bg flex flex-col pt-safe pb-safe">
@@ -135,16 +146,18 @@ export default function PlayerPage() {
         >
           <Icon name="close" />
         </IconButton>
-        <div className="text-center min-w-0">
-          {!discreet && block && (
+        <button type="button" onClick={openHowTo} className="text-center min-w-0 flex-1 px-2 rounded-xl hover:bg-surface-2" aria-label="How to do this exercise">
+          {block && (
             <>
-              <div className="text-sm font-medium truncate">{block.name}</div>
+              <div className="text-sm font-medium truncate">
+                {discreet ? `Part ${block.index + 1}` : block.name} <Icon name="info" size={14} className="inline -mt-0.5 text-ink-3" />
+              </div>
               <div className="text-xs text-ink-3">
-                {step!.blockIndex + 1} of {plan.workout.blocks.length}
+                Exercise {step!.blockIndex + 1} of {plan.workout.blocks.length}
               </div>
             </>
           )}
-        </div>
+        </button>
         <div className="flex items-center gap-1">
           <IconButton
             label={settings.tones || settings.voice ? 'Mute sounds' : 'Turn sounds on'}
@@ -158,40 +171,54 @@ export default function PlayerPage() {
       <ProgressBar overall={player.overall} />
 
       {/* stage */}
-      <div className="flex-1 flex flex-col items-center justify-center gap-8 px-6" aria-live="polite">
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-5 px-5 py-4" aria-live="polite">
         <Orb intensity={player.intensity} stepProgress={player.stepProgress} step={step} reduced={reduced}>
-          {!discreet && <span className="font-display text-5xl tabular text-white/95 drop-shadow">{player.secondsLeft}</span>}
+          <span className="font-display text-5xl tabular text-white/95 drop-shadow">{player.secondsLeft}</span>
         </Orb>
-        <div className="text-center min-h-28">
-          {discreet ? (
-            <BreathDots breath={step?.breath} />
-          ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={player.index}
-                initial={reduced ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduced ? undefined : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
-              >
-                <div className={cx('font-display text-[2.75rem] leading-none tracking-tight', step?.cue === 'lock' && 'text-gradient')}>
-                  {paused ? 'Paused' : step?.label}
-                </div>
-                <div className="text-ink-3 mt-3 text-[0.95rem]">{step?.sub}</div>
-                {step?.repIndex === -1 && step.label === 'Get ready' && (
-                  <p className="text-ink-2 mt-3 max-w-xs mx-auto text-sm">{EXERCISE_BY_ID[step.exerciseId].howTo[0]}</p>
-                )}
-                {step && step.breath !== 'natural' && step.repIndex !== -1 && (
-                  <div className="text-xs uppercase tracking-[0.18em] text-ink-3 mt-2">{step.breath === 'in' ? 'breathe in' : 'breathe out'}</div>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          )}
+        <div className="text-center w-full max-w-sm">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={paused ? 'paused' : player.index}
+              initial={reduced ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              {paused ? (
+                <>
+                  <div className="font-display text-[2.5rem] leading-none">Paused</div>
+                  <p className="text-ink-2 mt-3">Tap play to continue.</p>
+                </>
+              ) : gettingReady && ex && !discreet ? (
+                <>
+                  <div className="text-xs uppercase tracking-[0.18em] text-ink-3">Up now · starts in {player.secondsLeft}s</div>
+                  <div className="font-display text-[2rem] leading-tight mt-1">{ex.name}</div>
+                  <ol className="text-left text-sm text-ink-2 mt-3 grid gap-1.5 list-decimal pl-5">
+                    {ex.howTo.map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                ins && (
+                  <>
+                    <div className={cx('font-display text-[2.6rem] leading-none tracking-tight', step?.cue === 'lock' && 'text-gradient')}>{ins.label}</div>
+                    {ins.cue && <p className="text-ink text-lg mt-3 leading-snug">{ins.cue}</p>}
+                    {reps && <p className="text-ink-3 text-sm mt-2 tabular">{reps}</p>}
+                    {step?.repIndex === -1 && step.kind === 'rest' && nextBlock && step.setIndex === block!.sets - 1 && (
+                      <p className="text-ink-3 text-sm mt-2">Up next: {discreet ? `part ${nextBlock.index + 1}` : nextBlock.name}</p>
+                    )}
+                    {discreet && <BreathDots breath={step?.breath} />}
+                  </>
+                )
+              )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
 
       {/* controls */}
-      <div className="flex items-center justify-center gap-6 pb-6">
+      <div className="flex items-center justify-center gap-6 pb-5 pt-2 shrink-0">
         <IconButton label="Skip exercise" onClick={player.skipBlock} className="size-14">
           <Icon name="skip" />
         </IconButton>
@@ -207,6 +234,36 @@ export default function PlayerPage() {
           <Icon name="chevronRight" />
         </IconButton>
       </div>
+
+      <Sheet
+        open={howTo}
+        onClose={() => {
+          setHowTo(false)
+          player.resume()
+        }}
+        title={discreet && block ? `Part ${block.index + 1}` : (ex?.name ?? 'How to')}
+      >
+        {ex && (
+          <>
+            {!discreet && <p className="text-ink-2">{ex.summary}</p>}
+            <ol className="mt-4 grid gap-2 list-decimal pl-5 text-ink-2">
+              {ex.howTo.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ol>
+            <Button
+              block
+              className="mt-6"
+              onClick={() => {
+                setHowTo(false)
+                player.resume()
+              }}
+            >
+              Got it, continue
+            </Button>
+          </>
+        )}
+      </Sheet>
 
       <Sheet
         open={confirmEnd}
@@ -253,7 +310,7 @@ function ProgressBar({ overall }: { overall: ReturnType<typeof usePlayer>['overa
 /** Wordless breath indicator for discreet mode. */
 function BreathDots({ breath }: { breath?: Step['breath'] }) {
   return (
-    <div className="flex items-center justify-center gap-2 h-28" aria-hidden="true">
+    <div className="flex items-center justify-center gap-2 h-10 mt-1" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <span
           key={i}
@@ -290,17 +347,17 @@ function Intro({ plan, onBegin, onClose }: { plan: ReturnType<typeof currentPlan
           About {mins} min · {plan.workout.blocks.length} parts · {formatVariable('holdSeconds', plan.params.holdSeconds)} holds
         </p>
       </div>
-      <ol className="grid gap-2">
+      <ol className="grid grid-cols-[minmax(0,1fr)] gap-2">
         {plan.workout.blocks.map((b, i) => (
-          <li key={i} className="flex items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3">
+          <li key={i} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 min-w-0">
             <div className="min-w-0">
               <div className="font-medium">{b.name}</div>
-              <div className="text-sm text-ink-3 truncate">{EXERCISE_BY_ID[b.exerciseId].summary}</div>
+              <div className="text-sm text-ink-3 line-clamp-2">{EXERCISE_BY_ID[b.exerciseId].summary}</div>
             </div>
-            <div className="text-sm text-ink-2 tabular shrink-0 pl-3">
+            <div className="text-sm text-ink-2 tabular shrink-0 text-right">
               {b.sets > 1 ? `${b.sets} × ` : ''}
-              {b.repsPerSet}
-              {b.holdSeconds > 0 && b.exerciseId !== 'pyramid' ? ` · ${b.holdSeconds}s` : ''}
+              {b.repsPerSet} {b.exerciseId === 'pyramid' ? 'round' : 'reps'}
+              {b.holdSeconds > 0 && b.exerciseId !== 'pyramid' && <div className="text-xs text-ink-3">{b.holdSeconds}s holds</div>}
             </div>
           </li>
         ))}
@@ -321,7 +378,11 @@ function Intro({ plan, onBegin, onClose }: { plan: ReturnType<typeof currentPlan
           Discreet
         </Chip>
       </div>
-      <p className="text-xs text-ink-3 mt-5">Breathe normally. Keep your glutes, thighs and belly relaxed. Stop if anything hurts.</p>
+      <p className="text-sm text-ink-2 mt-5">
+        Follow the orb: it shrinks and glows when you squeeze, and grows when you let go. The words under it tell you exactly what to do. Tap the exercise
+        name at the top any time for full instructions.
+      </p>
+      <p className="text-xs text-ink-3 mt-2">Breathe normally. Keep your glutes, thighs and belly relaxed. Stop if anything hurts.</p>
       <div className="mt-auto pt-8">
         <Button block size="lg" onClick={onBegin}>
           <Icon name="play" size={18} /> Begin

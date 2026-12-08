@@ -89,5 +89,5 @@ export const TRAINING = {
   freezeDaysPerWeek: 1,
 
   /** Lead-in before each exercise block, seconds. */
-  getReadySeconds: 4,
+  getReadySeconds: 6,
 } as const

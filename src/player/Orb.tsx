@@ -32,7 +32,7 @@ export function Orb({
   const levels = step?.exerciseId === 'elevator' ? (step.levels ?? 0) : 0
 
   return (
-    <div className="relative aspect-square w-[min(74vw,22rem)] select-none" aria-hidden="true">
+    <div className="relative aspect-square w-[min(68vw,36dvh,20rem)] select-none" aria-hidden="true">
       {/* halo */}
       <motion.div
         className="absolute inset-[6%] rounded-full blur-3xl bg-accent-gradient"
