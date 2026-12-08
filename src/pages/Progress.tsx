@@ -179,8 +179,8 @@ export default function ProgressPage() {
             <div className="text-xs text-ink-3 flex items-center gap-1.5">
               <Icon name="flame" size={16} /> Current streak
             </div>
-            <div className="font-display text-3xl mt-2">{streak.current} days</div>
-            <div className="text-xs text-ink-3 mt-1">Best: {streak.best} days</div>
+            <div className="font-display text-3xl mt-2">{streak.current} {streak.current === 1 ? 'day' : 'days'}</div>
+            <div className="text-xs text-ink-3 mt-1">Best: {streak.best} {streak.best === 1 ? 'day' : 'days'}</div>
           </Card>
           <Card>
             <div className="text-xs text-ink-3 flex items-center gap-1.5">
@@ -280,7 +280,7 @@ export default function ProgressPage() {
             { key: 'level', label: 'Level' },
           ]}
         >
-          <TrendLine data={levels} x="label" y="level" step xFormat={shortDate} labelFormat={shortDate} color="var(--chart-2)" yDomain={[1, 'auto']} />
+          <TrendLine data={levels} x="label" y="level" step xFormat={shortDate} labelFormat={shortDate} color="var(--chart-2)" yDomain={[1, Math.max(3, ...levels.map((l) => l.level + 1))]} />
         </ChartCard>
 
         <ChartCard

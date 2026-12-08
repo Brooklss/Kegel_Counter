@@ -27,7 +27,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={cx('relative flex-1 h-9 rounded-xl text-sm font-medium transition-colors', active ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}
+            className={cx('relative flex-1 h-9 px-3 rounded-xl text-sm font-medium whitespace-nowrap transition-colors', active ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}
           >
             {active && (
               <motion.span

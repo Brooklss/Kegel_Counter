@@ -112,7 +112,7 @@ export default function RhythmPage() {
           <p className="text-ink-2 mt-3">
             A line flows towards you. When it rises, squeeze and hold your finger on the screen. When it falls, let go of both. Scored on timing.
           </p>
-          <div className="mt-6 flex flex-col items-center gap-3">
+          <div className="mt-6 grid gap-3 w-full max-w-xs mx-auto">
             <Segmented
               label="Duration"
               value={String(duration)}
@@ -128,12 +128,12 @@ export default function RhythmPage() {
               value={matchLevel ? 'level' : 'standard'}
               onChange={(v) => setMatchLevel(v === 'level')}
               options={[
-                { value: 'level', label: `My level (up to ${plan.params.holdSeconds}s)` },
-                { value: 'standard', label: 'Standard (up to 6s)' },
+                { value: 'level', label: `My level · ${plan.params.holdSeconds}s` },
+                { value: 'standard', label: 'Standard · 6s' },
               ]}
             />
           </div>
-          <p className="text-sm text-ink-3 mt-4">Best so far: {rhythmBest}%</p>
+          {rhythmBest > 0 && <p className="text-sm text-ink-3 mt-4">Best so far: {rhythmBest}%</p>}
           <Button size="lg" className="mt-6" onClick={start}>
             Start
           </Button>

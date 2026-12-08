@@ -57,7 +57,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           <motion.div
             ref={panelRef}
             tabIndex={-1}
-            className="relative w-full sm:max-w-md glass border border-line rounded-t-[1.75rem] sm:rounded-[1.75rem] p-6 pb-safe max-h-[90dvh] overflow-y-auto focus:outline-none"
+            className="relative w-full sm:max-w-md glass border border-line rounded-t-[1.75rem] sm:rounded-[1.75rem] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[90dvh] overflow-y-auto focus:outline-none"
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}

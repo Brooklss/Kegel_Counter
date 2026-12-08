@@ -23,6 +23,9 @@ const PARAMS: Array<{ key: ProgressionVar; min: number; max: number; step: numbe
   { key: 'sessionsPerDay', ...TRAINING.caps.sessionsPerDay, step: 1 },
 ]
 
+
+const ARROW = 'grid place-items-center size-7 rounded-lg text-ink-2 hover:text-ink hover:bg-surface-2 disabled:opacity-30 disabled:pointer-events-none'
+const STEP = 'size-9 rounded-xl border border-line grid place-items-center text-base text-ink-2 hover:bg-surface-2 active:scale-95'
 export default function ProgramBuilderPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -89,12 +92,12 @@ export default function ProgramBuilderPage() {
             <Card key={i} className="p-3">
               <div className="flex items-center gap-2">
                 <div className="flex flex-col">
-                  <IconButton label="Move up" className="size-7" onClick={() => move(i, -1)} disabled={i === 0}>
+                  <button type="button" aria-label="Move up" title="Move up" className={ARROW} onClick={() => move(i, -1)} disabled={i === 0}>
                     <Icon name="chevronLeft" size={16} className="rotate-90" />
-                  </IconButton>
-                  <IconButton label="Move down" className="size-7" onClick={() => move(i, 1)} disabled={i === blocks.length - 1}>
+                  </button>
+                  <button type="button" aria-label="Move down" title="Move down" className={ARROW} onClick={() => move(i, 1)} disabled={i === blocks.length - 1}>
                     <Icon name="chevronRight" size={16} className="rotate-90" />
-                  </IconButton>
+                  </button>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="font-medium">{EXERCISE_BY_ID[b.exercise].name}</div>
@@ -114,23 +117,23 @@ export default function ProgramBuilderPage() {
                   <Icon name="close" size={18} />
                 </IconButton>
               </div>
-              <div className="flex flex-wrap items-center gap-3 mt-2 pt-2 border-t border-line/60 text-xs text-ink-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3 pt-3 border-t border-line/60 text-sm text-ink-3">
                 <div className="flex items-center gap-1.5">
                   <span>Sets:</span>
                   <button
                     type="button"
                     aria-label={`Decrease sets for ${EXERCISE_BY_ID[b.exercise].name}`}
                     onClick={() => updateBlock({ sets: Math.max(1, (customSets ?? compiled?.sets ?? 1) - 1) })}
-                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                    className={STEP}
                   >
                     -
                   </button>
-                  <span className="tabular text-ink w-5 text-center">{customSets ?? compiled?.sets ?? 1}</span>
+                  <span className="tabular text-sm text-ink w-6 text-center">{customSets ?? compiled?.sets ?? 1}</span>
                   <button
                     type="button"
                     aria-label={`Increase sets for ${EXERCISE_BY_ID[b.exercise].name}`}
                     onClick={() => updateBlock({ sets: Math.min(3, (customSets ?? compiled?.sets ?? 1) + 1) })}
-                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                    className={STEP}
                   >
                     +
                   </button>
@@ -141,22 +144,22 @@ export default function ProgramBuilderPage() {
                     type="button"
                     aria-label={`Decrease reps for ${EXERCISE_BY_ID[b.exercise].name}`}
                     onClick={() => updateBlock({ reps: Math.max(1, (customReps ?? compiled?.repsPerSet ?? 1) - 1) })}
-                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                    className={STEP}
                   >
                     -
                   </button>
-                  <span className="tabular text-ink w-5 text-center">{customReps ?? compiled?.repsPerSet ?? 1}</span>
+                  <span className="tabular text-sm text-ink w-6 text-center">{customReps ?? compiled?.repsPerSet ?? 1}</span>
                   <button
                     type="button"
                     aria-label={`Increase reps for ${EXERCISE_BY_ID[b.exercise].name}`}
                     onClick={() => updateBlock({ reps: Math.min(20, (customReps ?? compiled?.repsPerSet ?? 1) + 1) })}
-                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                    className={STEP}
                   >
                     +
                   </button>
                 </div>
                 {(customReps != null || customSets != null) && (
-                  <button type="button" onClick={() => updateBlock({ reps: undefined, sets: undefined })} className="text-accent ml-auto">
+                  <button type="button" onClick={() => updateBlock({ reps: undefined, sets: undefined })} className="text-accent ml-auto h-9 px-2">
                     Auto
                   </button>
                 )}
