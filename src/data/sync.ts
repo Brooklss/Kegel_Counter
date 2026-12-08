@@ -57,8 +57,8 @@ function scheduleRetry() {
 
 /** Local changes not yet in the cloud: unsynced workouts and baseline tests, plus settings/progress edits. */
 export function pendingChanges(s: AppState = store.get()): { workouts: number; other: boolean } {
-  const workouts = s.sessions.filter(needsPush).length + s.baselines.filter(needsPush).length
-  const other = !!s.dirtyAt && (!s.lastSyncAt || s.dirtyAt > s.lastSyncAt)
+  const workouts = s.sessions.filter(needsPush).length + s.baselines.filter(needsPush).length + (s.deletedSessionIds?.length ?? 0)
+  const other = (!!s.dirtyAt && (!s.lastSyncAt || s.dirtyAt > s.lastSyncAt)) || (s.deletedProgramIds?.length ?? 0) > 0
   return { workouts, other }
 }
 
@@ -131,6 +131,12 @@ async function push(userId: string) {
     }),
   )
 
+  const deletedSessions = s.deletedSessionIds ?? []
+  if (deletedSessions.length) check(await sb.from('sessions').delete().eq('user_id', userId).in('id', deletedSessions))
+
+  const deletedPrograms = s.deletedProgramIds ?? []
+  if (deletedPrograms.length) check(await sb.from('programs').delete().eq('owner_id', userId).in('id', deletedPrograms))
+
   const sessions = s.sessions.filter(needsPush)
   if (sessions.length) {
     check(await sb.from('sessions').upsert(sessions.map((x) => sessionRow(x, userId))))
@@ -152,13 +158,28 @@ async function push(userId: string) {
   if (s.customPrograms.length)
     check(
       await sb.from('programs').upsert(
-        s.customPrograms.map((p) => ({ id: p.id, owner_id: userId, name: p.name, tagline: p.tagline, description: p.description, definition: p, is_builtin: false, updated_at: now })),
+        s.customPrograms.map((p) => ({
+          id: p.id,
+          owner_id: userId,
+          name: p.name,
+          tagline: p.tagline,
+          description: p.description,
+          definition: p,
+          is_builtin: false,
+          updated_at: p.updatedAt ?? now,
+        })),
       ),
     )
 
-  // Reminders: replace the set for this user.
-  check(await sb.from('reminders').delete().eq('user_id', userId))
-  if (s.settings.remindersEnabled) {
+  // Reminders: upsert active rows (preserving server `last_sent_at`) and delete only removed ones.
+  if (!s.settings.remindersEnabled) {
+    check(await sb.from('reminders').delete().eq('user_id', userId))
+  } else {
+    const keepIds = s.settings.reminders.map((r) => r.id)
+    const existing = check<Array<{ local_id: string }>>(await sb.from('reminders').select('local_id').eq('user_id', userId))
+    const staleIds = (existing ?? []).map((r) => r.local_id).filter((id) => !keepIds.includes(id))
+    if (staleIds.length) check(await sb.from('reminders').delete().eq('user_id', userId).in('local_id', staleIds))
+
     const rows = s.settings.reminders.map((r) => ({
       user_id: userId,
       local_id: r.id,
@@ -168,7 +189,7 @@ async function push(userId: string) {
       timezone: tz(),
       channel: platform.id === 'telegram' ? 'telegram' : 'push',
     }))
-    if (rows.length) check(await sb.from('reminders').insert(rows))
+    if (rows.length) check(await sb.from('reminders').upsert(rows, { onConflict: 'user_id,local_id' }))
   }
 
   // Push subscription for this device.
@@ -182,11 +203,15 @@ async function push(userId: string) {
       )
   }
 
-  // Mark what we pushed.
+  // Mark what we pushed and clear tombstones that were just deleted remotely.
   const pushed = new Set([...sessions, ...baselines].map((x) => x.id))
+  const deletedSessionSet = new Set(deletedSessions)
+  const deletedProgramSet = new Set(deletedPrograms)
   store.set(
     (st) => ({
       ...st,
+      deletedSessionIds: (st.deletedSessionIds ?? []).filter((id) => !deletedSessionSet.has(id)),
+      deletedProgramIds: (st.deletedProgramIds ?? []).filter((id) => !deletedProgramSet.has(id)),
       sessions: st.sessions.map((x) => (pushed.has(x.id) ? { ...x, syncedAt: now } : x)),
       baselines: st.baselines.map((x) => (pushed.has(x.id) ? { ...x, syncedAt: now } : x)),
     }),
@@ -238,7 +263,9 @@ async function pull(userId: string, firstLink: boolean) {
         }
       }
 
-      next.sessions = mergeById(s.sessions, check<Row[]>(sessions).map(sessionFromRow), now)
+      const deletedSessions = new Set(s.deletedSessionIds ?? [])
+      const remoteSessions = check<Row[]>(sessions).map(sessionFromRow).filter((r) => !deletedSessions.has(r.id))
+      next.sessions = mergeById(s.sessions, remoteSessions, now)
       // A returning user with training history never sees first-time onboarding again.
       if (next.sessions.some((x) => x.kind !== 'rhythm')) next.onboarded = true
       next.baselines = mergeById(
@@ -255,8 +282,16 @@ async function pull(userId: string, firstLink: boolean) {
         now,
       )
       next.achievements = { ...Object.fromEntries(check<Row[]>(achievements).map((r) => [String(r.achievement_id), String(r.earned_at)])), ...s.achievements }
-      const remotePrograms = check<Row[]>(programs).map((r) => r.definition as ProgramDef)
-      next.customPrograms = [...s.customPrograms, ...remotePrograms.filter((rp) => !s.customPrograms.some((lp) => lp.id === rp.id))]
+      const deletedPrograms = new Set(s.deletedProgramIds ?? [])
+      const remotePrograms = check<Row[]>(programs)
+        .filter((r) => !deletedPrograms.has(String(r.id)))
+        .map((r) => ({ ...(r.definition as ProgramDef), updatedAt: String(r.updated_at) }))
+      const progMap = new Map(s.customPrograms.map((p) => [p.id, p]))
+      for (const rp of remotePrograms) {
+        const lp = progMap.get(rp.id)
+        if (!lp || (rp.updatedAt ?? '') > (lp.updatedAt ?? '')) progMap.set(rp.id, rp)
+      }
+      next.customPrograms = [...progMap.values()]
       return next
     },
     { dirty: false },

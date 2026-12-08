@@ -17,14 +17,21 @@ function mulberry32(seed: number) {
   }
 }
 
+export interface PatternOptions {
+  /** Maximum long-hold duration in seconds (default 6). */
+  maxHold?: number
+}
+
 /** A mix of quick flicks, medium and long holds, with rests at least as long as each squeeze. */
-export function makePattern(durationSeconds = 60, seed = Date.now()): Window[] {
+export function makePattern(durationSeconds = 60, seed = Date.now(), opts: PatternOptions = {}): Window[] {
   const rand = mulberry32(seed)
+  const maxHold = Math.max(4, Math.min(10, Math.round(opts.maxHold ?? 6)))
+  const extra = Math.max(0, maxHold - 4)
   const out: Window[] = []
   let t = 3 // lead-in
   while (t < durationSeconds - 2) {
     const r = rand()
-    const len = r < 0.4 ? 1 : r < 0.75 ? 2 + Math.round(rand()) : 4 + Math.round(rand() * 2)
+    const len = r < 0.4 ? 1 : r < 0.75 ? 2 + Math.round(rand()) : 4 + Math.round(rand() * extra)
     const end = Math.min(t + len, durationSeconds - 1)
     out.push({ start: t, end })
     t = end + Math.max(1.5, len * (1 + rand() * 0.5))

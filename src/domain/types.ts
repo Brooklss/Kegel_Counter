@@ -121,6 +121,7 @@ export interface ProgramDef {
   progression: ProgressionVar[]
   blocks: ProgramBlock[]
   custom?: boolean
+  updatedAt?: string
 }
 
 // ── Compiled timeline ──────────────────────────────────────────────────────
@@ -225,6 +226,8 @@ export interface SessionLog {
   /** Free-play rhythm game sessions are logged with a score instead of a program. */
   kind?: 'workout' | 'rhythm'
   score?: number
+  /** Logged manually without running the live timer. */
+  manual?: boolean
   updatedAt: string
   syncedAt?: string
 }

@@ -1,6 +1,7 @@
 import { useMotionValue, type MotionValue } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EXERCISE_BY_ID } from '@/domain/exercises'
+import { isQualityExercise } from '@/domain/timeline'
 import type { CompiledWorkout, SetLog, Step } from '@/domain/types'
 
 export type PlayerStatus = 'idle' | 'running' | 'paused' | 'finished'
@@ -33,9 +34,18 @@ export interface Player {
   pause(): void
   resume(): void
   skipStep(): void
+  prevStep(): void
+  restartBlock(): void
   skipBlock(): void
   end(): void
+  /** Stop the session immediately without saving or firing onFinish. */
+  discard(): void
   result: PlayerResult | null
+}
+
+export interface UsePlayerOptions {
+  /** Keep advancing on wall-clock time when the tab is hidden or screen locks. */
+  keepRunningInBackground?: boolean
 }
 
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
@@ -59,7 +69,12 @@ function intensityAt(step: Step, p: number): number {
  * Visual state goes through MotionValues (no React re-render per frame);
  * React state only changes when the step or the whole-second countdown changes.
  */
-export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index: number) => void, onFinish: (r: PlayerResult) => void): Player {
+export function usePlayer(
+  workout: CompiledWorkout,
+  onEnter: (step: Step, index: number) => void,
+  onFinish: (r: PlayerResult) => void,
+  options: UsePlayerOptions = {},
+): Player {
   const steps = workout.steps
   const [status, setStatus] = useState<PlayerStatus>('idle')
   const [index, setIndex] = useState(0)
@@ -86,16 +101,19 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
     idx: 0,
     elapsed: 0,
     last: 0,
+    lastWall: 0,
     raf: 0,
-    left: -1,
+    bgTimer: undefined as ReturnType<typeof setInterval> | undefined,
     startedAt: '',
     activeMs: 0,
     tensionMs: 0,
+    left: -1,
     longestHold: 0,
-    contractions: 0,
-    reps: new Map<string, number>(),
+    completedSteps: new Set<number>(),
     setTension: new Map<string, number>(),
   })
+  const bgRef = useRef(Boolean(options.keepRunningInBackground))
+  bgRef.current = Boolean(options.keepRunningInBackground)
   const onEnterRef = useRef(onEnter)
   const onFinishRef = useRef(onFinish)
   onEnterRef.current = onEnter
@@ -104,12 +122,25 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
   const buildResult = useCallback(
     (completed: boolean): PlayerResult => {
       const st = r.current
+      const reps = new Map<string, number>()
+      let contractions = 0
+      let longestHold = 0
+      for (const idx of st.completedSteps) {
+        const step = steps[idx]
+        if (!step) continue
+        if (step.kind === 'hold' && step.to > 0) longestHold = Math.max(longestHold, step.seconds)
+        if (step.kind === 'contract' && step.from <= 0.05 && step.to > 0 && isQualityExercise(step.exerciseId)) contractions += 1
+        if (step.repEnd) {
+          const key = `${step.blockIndex}:${step.setIndex}`
+          reps.set(key, (reps.get(key) ?? 0) + 1)
+        }
+      }
       const sets: SetLog[] = []
       let flicks = 0
       for (const b of workout.blocks) {
         for (let s = 0; s < b.sets; s++) {
           const key = `${b.index}:${s}`
-          const done = st.reps.get(key) ?? 0
+          const done = reps.get(key) ?? 0
           if (EXERCISE_BY_ID[b.exerciseId].counts === 'flick') flicks += done
           sets.push({
             blockIndex: b.index,
@@ -128,20 +159,29 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
         completed,
         durationSeconds: Math.round(st.activeMs / 1000),
         tensionSeconds: Math.round(st.tensionMs / 100) / 10,
-        longestHoldSeconds: st.longestHold,
+        longestHoldSeconds: longestHold,
         flicks,
-        contractions: st.contractions,
+        contractions,
         sets,
       }
     },
-    [workout],
+    [workout, steps],
   )
+
+  const stopTimers = () => {
+    const st = r.current
+    cancelAnimationFrame(st.raf)
+    if (st.bgTimer !== undefined) {
+      clearInterval(st.bgTimer)
+      st.bgTimer = undefined
+    }
+  }
 
   const finish = useCallback(
     (completed: boolean) => {
       const st = r.current
       if (st.status === 'finished' || st.status === 'idle') return
-      cancelAnimationFrame(st.raf)
+      stopTimers()
       st.status = 'finished'
       setStatus('finished')
       overall.set(completed ? 1 : overall.get())
@@ -153,35 +193,85 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
   )
 
   const enter = useCallback(
-    (i: number) => {
+    (i: number, notify = true) => {
       const st = r.current
       st.idx = i
       st.elapsed = 0
       st.left = Math.ceil(steps[i].seconds)
       setIndex(i)
       setSecondsLeft(st.left)
+      intensity.set(steps[i].from)
       stepProgress.set(0)
-      onEnterRef.current(steps[i], i)
+      overall.set(Math.min(1, prefix[i] / totalMs))
+      if (notify) onEnterRef.current(steps[i], i)
     },
-    [steps, stepProgress],
+    [steps, stepProgress, intensity, overall, prefix, totalMs],
   )
 
   const complete = useCallback(
-    (natural: boolean) => {
+    (natural: boolean, notify = true) => {
       const st = r.current
-      const step = steps[st.idx]
-      if (natural && step) {
-        if (step.kind === 'hold' && step.to > 0) st.longestHold = Math.max(st.longestHold, step.seconds)
-        if (step.kind === 'contract' && step.from <= 0.05 && step.to > 0) st.contractions += 1
-        if (step.repEnd) {
-          const key = `${step.blockIndex}:${step.setIndex}`
-          st.reps.set(key, (st.reps.get(key) ?? 0) + 1)
-        }
-      }
+      if (natural && steps[st.idx]) st.completedSteps.add(st.idx)
       if (st.idx + 1 >= steps.length) finish(true)
-      else enter(st.idx + 1)
+      else enter(st.idx + 1, notify)
     },
     [steps, enter, finish],
+  )
+
+  const advance = useCallback(
+    (dt: number, animateVisuals: boolean) => {
+      const st = r.current
+      let remaining = dt
+      let stepsCrossed = 0
+      while (remaining > 0 && st.status === 'running') {
+        const step = steps[st.idx]
+        if (!step) break
+        const dur = step.seconds * 1000
+        const toEnd = Math.max(0, dur - st.elapsed)
+        const slice = Math.min(remaining, toEnd)
+        st.elapsed += slice
+        st.activeMs += slice
+        if (step.tension) {
+          st.tensionMs += slice
+          const key = `${step.blockIndex}:${step.setIndex}`
+          st.setTension.set(key, (st.setTension.get(key) ?? 0) + slice)
+        }
+        remaining -= slice
+        const p = Math.min(1, st.elapsed / dur)
+        if (p >= 1) {
+          stepsCrossed += 1
+          // Only play cues for the step we actually land on if jumping across multiple steps in background.
+          const isLastJump = remaining <= 0 || stepsCrossed === 1
+          complete(true, animateVisuals || isLastJump)
+        } else {
+          if (animateVisuals) {
+            intensity.set(intensityAt(step, p))
+            stepProgress.set(p)
+            overall.set(Math.min(1, (prefix[st.idx] + st.elapsed) / totalMs))
+            const left = Math.max(0, Math.ceil((dur - st.elapsed) / 1000))
+            if (left !== st.left) {
+              st.left = left
+              setSecondsLeft(left)
+            }
+          }
+          break
+        }
+      }
+      if (!animateVisuals && st.status === 'running' && steps[st.idx]) {
+        const step = steps[st.idx]
+        const dur = step.seconds * 1000
+        const p = Math.min(1, st.elapsed / dur)
+        intensity.set(intensityAt(step, p))
+        stepProgress.set(p)
+        overall.set(Math.min(1, (prefix[st.idx] + st.elapsed) / totalMs))
+        const left = Math.max(0, Math.ceil((dur - st.elapsed) / 1000))
+        if (left !== st.left) {
+          st.left = left
+          setSecondsLeft(left)
+        }
+      }
+    },
+    [steps, prefix, totalMs, intensity, stepProgress, overall, complete],
   )
 
   const loop = useCallback(
@@ -190,36 +280,20 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
       if (st.status !== 'running') return
       const dt = Math.min(250, Math.max(0, ts - (st.last || ts)))
       st.last = ts
-      const step = steps[st.idx]
-      st.elapsed += dt
-      st.activeMs += dt
-      if (step.tension) {
-        st.tensionMs += dt
-        const key = `${step.blockIndex}:${step.setIndex}`
-        st.setTension.set(key, (st.setTension.get(key) ?? 0) + dt)
-      }
-      const dur = step.seconds * 1000
-      const p = Math.min(1, st.elapsed / dur)
-      intensity.set(intensityAt(step, p))
-      stepProgress.set(p)
-      overall.set(Math.min(1, (prefix[st.idx] + st.elapsed) / totalMs))
-      const left = Math.max(0, Math.ceil((dur - st.elapsed) / 1000))
-      if (left !== st.left) {
-        st.left = left
-        setSecondsLeft(left)
-      }
-      if (p >= 1) complete(true)
+      st.lastWall = performance.now()
+      advance(dt, true)
       if (r.current.status === 'running') st.raf = requestAnimationFrame(loop)
     },
-    [steps, prefix, totalMs, intensity, stepProgress, overall, complete],
+    [advance],
   )
 
   const run = useCallback(() => {
     const st = r.current
     st.status = 'running'
     st.last = 0
+    st.lastWall = performance.now()
     setStatus('running')
-    cancelAnimationFrame(st.raf)
+    stopTimers()
     st.raf = requestAnimationFrame(loop)
   }, [loop])
 
@@ -234,7 +308,7 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
     const st = r.current
     if (st.status !== 'running') return
     st.status = 'paused'
-    cancelAnimationFrame(st.raf)
+    stopTimers()
     setStatus('paused')
   }, [])
 
@@ -247,6 +321,34 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
     if (st.status === 'running' || st.status === 'paused') complete(false)
   }, [complete])
 
+  const prevStep = useCallback(() => {
+    const st = r.current
+    if (st.status !== 'running' && st.status !== 'paused') return
+    if (st.elapsed > 1500 || st.idx === 0) {
+      enter(st.idx)
+      return
+    }
+    const target = st.idx - 1
+    st.completedSteps.delete(target)
+    enter(target)
+  }, [enter])
+
+  const restartBlock = useCallback(() => {
+    const st = r.current
+    if (st.status !== 'running' && st.status !== 'paused') return
+    const block = steps[st.idx]?.blockIndex
+    if (block == null) return
+    const first = steps.findIndex((s) => s.blockIndex === block)
+    for (let i = first; i < steps.length; i++) {
+      if (steps[i].blockIndex !== block) break
+      st.completedSteps.delete(i)
+    }
+    for (const key of [...st.setTension.keys()]) {
+      if (key.startsWith(`${block}:`)) st.setTension.delete(key)
+    }
+    enter(first)
+  }, [steps, enter])
+
   const skipBlock = useCallback(() => {
     const st = r.current
     if (st.status !== 'running' && st.status !== 'paused') return
@@ -258,14 +360,54 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
 
   const end = useCallback(() => finish(false), [finish])
 
-  // Pause automatically when the app is hidden (rAF stops anyway; this keeps timing honest).
+  const discard = useCallback(() => {
+    const st = r.current
+    if (st.status === 'finished' || st.status === 'idle') return
+    stopTimers()
+    st.status = 'finished'
+    setStatus('finished')
+  }, [])
+
+  // Pause automatically when hidden unless background running is enabled.
   useEffect(() => {
-    const onVis = () => document.visibilityState === 'hidden' && pause()
+    const onVis = () => {
+      const st = r.current
+      if (document.visibilityState === 'hidden') {
+        if (!bgRef.current) {
+          pause()
+        } else if (st.status === 'running' && st.bgTimer === undefined) {
+          cancelAnimationFrame(st.raf)
+          st.lastWall = performance.now()
+          st.bgTimer = setInterval(() => {
+            if (r.current.status !== 'running') return
+            const now = performance.now()
+            const dt = Math.max(0, now - r.current.lastWall)
+            r.current.lastWall = now
+            advance(dt, false)
+          }, 250)
+        }
+      } else if (document.visibilityState === 'visible') {
+        if (st.bgTimer !== undefined) {
+          clearInterval(st.bgTimer)
+          st.bgTimer = undefined
+          if (st.status === 'running') {
+            const now = performance.now()
+            const dt = Math.max(0, now - st.lastWall)
+            st.lastWall = now
+            advance(dt, true)
+            if (r.current.status === 'running') {
+              st.last = 0
+              st.raf = requestAnimationFrame(loop)
+            }
+          }
+        }
+      }
+    }
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
-  }, [pause])
+  }, [pause, advance, loop])
 
-  useEffect(() => () => cancelAnimationFrame(r.current.raf), [])
+  useEffect(() => () => stopTimers(), [])
 
   return {
     status,
@@ -280,8 +422,11 @@ export function usePlayer(workout: CompiledWorkout, onEnter: (step: Step, index:
     pause,
     resume,
     skipStep,
+    prevStep,
+    restartBlock,
     skipBlock,
     end,
+    discard,
     result,
   }
 }

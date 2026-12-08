@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ChartCard } from '@/components/charts/ChartCard'
 import { BarSeries, TrendLine } from '@/components/charts/Charts'
 import { MonthHeatmap, YearGrid } from '@/components/charts/Heatmaps'
-import { Card, Icon, Page, PageHeader, SectionTitle, Segmented, Stat } from '@/components/ui'
-import { currentPlan } from '@/data/actions'
+import { Badge, Button, Card, Icon, Page, PageHeader, SectionTitle, Segmented, Sheet, Stat, Toggle } from '@/components/ui'
+import { currentPlan, deleteSession, rateSession, updateSession } from '@/data/actions'
+import { RATING_LABEL } from '@/domain/engine'
 import { useAppState } from '@/data/store'
 import {
   addDays,
@@ -24,7 +25,8 @@ import {
   yearGrid,
   type Period,
 } from '@/domain/stats'
-import type { SessionLog } from '@/domain/types'
+import type { Rating, SessionLog } from '@/domain/types'
+import { cx } from '@/lib/cx'
 
 type View = 'week' | 'month' | 'year'
 
@@ -53,9 +55,27 @@ function summarize(sessions: SessionLog[], p: Period, today: Date, since?: Date)
 export default function ProgressPage() {
   const state = useAppState()
   const [view, setView] = useState<View>('week')
-  const today = useMemo(() => new Date(), [])
-  const todayKey = dayKey(today)
-  const plan = currentPlan(state)
+  const [todayKey, setTodayKey] = useState(() => dayKey(new Date()))
+  const today = useMemo(() => parseDay(todayKey), [todayKey])
+  useEffect(() => {
+    const syncDay = () => {
+      const k = dayKey(new Date())
+      if (k !== todayKey) setTodayKey(k)
+    }
+    const id = setInterval(syncDay, 60_000)
+    document.addEventListener('visibilitychange', syncDay)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', syncDay)
+    }
+  }, [todayKey])
+  const [showAllSessions, setShowAllSessions] = useState(false)
+  const [editing, setEditing] = useState<SessionLog | null>(null)
+  const [editRating, setEditRating] = useState<Rating | undefined>()
+  const [editDiscomfort, setEditDiscomfort] = useState(false)
+  const [editNotes, setEditNotes] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const plan = currentPlan(state, new Date())
   const all = workouts(state.sessions)
   const firstSession = all.length ? new Date([...all].sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0].startedAt) : undefined
 
@@ -112,6 +132,16 @@ export default function ProgressPage() {
   const months = monthlyTotals(state.sessions, today.getFullYear()).map((m) => ({ label: MONTHS[m.month], sessions: m.sessions, minutes: Math.round(m.minutes) }))
   const xFmt = view === 'week' ? weekday : view === 'year' ? (k: string) => parseDay(k).toLocaleDateString(undefined, { month: 'short' }) : shortDate
   const periodLabel = view === 'week' ? 'vs last week' : view === 'month' ? 'vs last month' : 'vs previous year'
+  const recentSessions = useMemo(() => [...state.sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), [state.sessions])
+  const visibleSessions = showAllSessions ? recentSessions : recentSessions.slice(0, 10)
+
+  const openSession = (s: SessionLog) => {
+    setEditing(s)
+    setEditRating(s.rating)
+    setEditDiscomfort(s.discomfort)
+    setEditNotes(s.notes ?? '')
+    setConfirmDelete(false)
+  }
 
   return (
     <Page size="wide">
@@ -290,6 +320,143 @@ export default function ProgressPage() {
           <div className="font-medium mt-2">Milestones</div>
         </Link>
       </div>
+
+      <SectionTitle
+        action={
+          recentSessions.length > 10 && (
+            <button type="button" onClick={() => setShowAllSessions((v) => !v)} className="text-xs text-accent">
+              {showAllSessions ? 'Show recent' : `Show all (${recentSessions.length})`}
+            </button>
+          )
+        }
+      >
+        Session history
+      </SectionTitle>
+      {recentSessions.length === 0 ? (
+        <Card>
+          <p className="text-sm text-ink-3">No sessions logged yet.</p>
+        </Card>
+      ) : (
+        <div className="grid gap-2">
+          {visibleSessions.map((s) => {
+            const d = new Date(s.startedAt)
+            const isRhythm = s.kind === 'rhythm'
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => openSession(s)}
+                className="w-full text-left rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 hover:bg-surface-2 transition-colors flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-sm">
+                      {state.settings.discreet ? (isRhythm ? 'Timing' : 'Session') : s.programName}
+                    </span>
+                    {!isRhythm && <Badge>Lv {s.level + 1}</Badge>}
+                    {s.manual && <Badge>Manual</Badge>}
+                    {s.deload && <Badge tone="warn">Deload</Badge>}
+                    {s.discomfort && <Badge tone="warn">Discomfort</Badge>}
+                    {!isRhythm && !s.rating && <Badge tone="accent">Unrated</Badge>}
+                  </div>
+                  <div className="text-xs text-ink-3 mt-1">
+                    {d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ·{' '}
+                    {d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {s.notes ? ` · ${s.notes}` : ''}
+                  </div>
+                </div>
+                <div className="text-right shrink-0 tabular">
+                  <div className="text-sm font-medium">
+                    {isRhythm ? `${s.score ?? 0}%` : `${Math.max(1, Math.round(s.durationSeconds / 60))} min`}
+                  </div>
+                  <div className="text-xs text-ink-3">
+                    {isRhythm ? 'rhythm' : s.rating ? RATING_LABEL[s.rating] : s.completed ? 'complete' : 'partial'}
+                  </div>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.kind === 'rhythm' ? 'Rhythm session' : 'Session details'}>
+        {editing && (
+          <>
+            <p className="text-xs text-ink-3">
+              {new Date(editing.startedAt).toLocaleString()} · {Math.round(editing.durationSeconds)}s ({editing.tensionSeconds}s tension)
+            </p>
+            {editing.kind !== 'rhythm' && (
+              <>
+                <div className="mt-4">
+                  <div className="text-xs text-ink-3 mb-2">Effort rating</div>
+                  <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Effort rating">
+                    {(['easy', 'right', 'hard', 'failed'] as Rating[]).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        role="radio"
+                        aria-checked={editRating === r}
+                        onClick={() => setEditRating(r)}
+                        className={cx(
+                          'h-9 rounded-xl border text-xs font-medium capitalize',
+                          editRating === r ? 'border-transparent bg-surface-2 ring-2 ring-accent text-ink' : 'border-line text-ink-2',
+                        )}
+                      >
+                        {RATING_LABEL[r]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-3 rounded-2xl border border-line bg-surface px-4">
+                  <Toggle checked={editDiscomfort} onChange={setEditDiscomfort} label="Discomfort or pain" />
+                </div>
+                <textarea
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  rows={2}
+                  placeholder="Notes"
+                  aria-label="Session notes"
+                  className="mt-3 w-full rounded-2xl border border-line bg-surface p-3 text-sm text-ink placeholder:text-ink-3"
+                />
+              </>
+            )}
+            <div className="grid gap-2 mt-5">
+              {editing.kind !== 'rhythm' && (
+                <Button
+                  onClick={() => {
+                    if (!editing.rating && editRating) {
+                      rateSession(editing.id, editRating, editDiscomfort, editNotes)
+                    } else {
+                      updateSession(editing.id, { rating: editRating, discomfort: editDiscomfort, notes: editNotes })
+                    }
+                    setEditing(null)
+                  }}
+                >
+                  Save changes
+                </Button>
+              )}
+              {confirmDelete ? (
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    deleteSession(editing.id)
+                    setEditing(null)
+                  }}
+                >
+                  Confirm delete session
+                </Button>
+              ) : (
+                <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                  Delete session
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => setEditing(null)}>
+                Close
+              </Button>
+            </div>
+          </>
+        )}
+      </Sheet>
     </Page>
   )
 }

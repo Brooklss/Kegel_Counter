@@ -1,15 +1,23 @@
 import { motion } from 'framer-motion'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AccountBadge } from '@/components/AccountBadge'
-import { Badge, Button, Card, CountUp, Icon, Page, SectionTitle } from '@/components/ui'
-import { currentPlan, dismissSafetyNotice, getProgram, safetyNoticeActive } from '@/data/actions'
+import { Badge, Button, Card, CountUp, Icon, Page, SectionTitle, Sheet, Toggle } from '@/components/ui'
+import { currentPlan, dismissSafetyNotice, getProgram, logManualSession, rateSession, safetyNoticeActive } from '@/data/actions'
 import { useAppState } from '@/data/store'
-import { formatVariable, nextStep, retestDue, VARIABLE_LABEL } from '@/domain/engine'
+import { describeChange, formatVariable, levelAssessment, nextStep, RATING_LABEL, retestDue, VARIABLE_LABEL } from '@/domain/engine'
 import { dueReminder } from '@/domain/reminders'
 import { computeStreak, dailySeries, dayKey, startOfWeek, addDays, workouts } from '@/domain/stats'
-import type { ProgramState } from '@/domain/types'
+import type { ProgramState, Rating } from '@/domain/types'
 import { cx } from '@/lib/cx'
 import { TRAINING } from '@/config/training'
+
+const RATINGS: Array<{ value: Rating; label: string }> = [
+  { value: 'easy', label: 'Easy' },
+  { value: 'right', label: 'Normal' },
+  { value: 'hard', label: 'Hard' },
+  { value: 'failed', label: 'Too hard' },
+]
 
 function greeting(d = new Date()) {
   const h = d.getHours()
@@ -35,8 +43,28 @@ export default function HomePage() {
   const lastBaseline = [...state.baselines].sort((a, b) => b.takenAt.localeCompare(a.takenAt))[0]
   const showRetest = state.sessions.length >= 3 && retestDue(lastBaseline?.takenAt)
   const next = nextStep(program, plan.level)
+  const assessment = levelAssessment(state.sessions, program.id, plan.level)
   const mins = Math.max(1, Math.round(plan.workout.totalSeconds / 60))
   const toGo = Math.max(1, TRAINING.goodSessionsToProgress - state.program.goodStreak)
+  const unrated = [...workouts(state.sessions)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).find((s) => !s.rating)
+  const [rateTargetId, setRateTargetId] = useState<string | null>(null)
+  const [logOpen, setLogOpen] = useState(false)
+  const [rating, setRating] = useState<Rating>('right')
+  const [discomfort, setDiscomfort] = useState(false)
+  const [notes, setNotes] = useState('')
+  const [toast, setToast] = useState<string | null>(null)
+
+  const summaryParts = [`${mins} min`]
+  if (state.settings.discreet) {
+    summaryParts.push(`${plan.workout.blocks.length} parts`)
+  } else {
+    const hasHold = plan.workout.blocks.some((b) => b.exerciseId === 'slow-holds' || b.exerciseId === 'pyramid' || b.exerciseId === 'endurance-ladder')
+    const hasFlick = plan.workout.blocks.some((b) => b.exerciseId === 'quick-flicks' || b.exerciseId === 'pulses')
+    if (hasHold) summaryParts.push(`${formatVariable('holdSeconds', plan.params.holdSeconds)} holds`)
+    if (hasFlick) summaryParts.push(`${plan.params.flicks} flicks`)
+    if (plan.workout.contractions > 0) summaryParts.push(`${plan.workout.contractions} contractions`)
+    else summaryParts.push(`${plan.params.relaxReps} reverse Kegels`)
+  }
 
   return (
     <Page>
@@ -82,6 +110,35 @@ export default function HomePage() {
         </motion.div>
       )}
 
+      {unrated && (
+        <Card className="mb-4 flex items-center justify-between gap-3 py-3.5 border-accent/40">
+          <p className="text-sm text-ink-2">
+            Your last session wasn't rated yet, so your level hasn't updated.
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setRating('right')
+              setDiscomfort(false)
+              setNotes(unrated.notes ?? '')
+              setRateTargetId(unrated.id)
+            }}
+          >
+            Rate now
+          </Button>
+        </Card>
+      )}
+
+      {toast && (
+        <Card className="mb-4 flex items-center justify-between gap-3 py-3 border-accent/40">
+          <p className="text-sm text-ink-2">{toast}</p>
+          <button type="button" className="text-xs text-ink-3" onClick={() => setToast(null)}>
+            Dismiss
+          </button>
+        </Card>
+      )}
+
       <div className="lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-4 lg:items-start">
       {/* Today's session */}
       <Card tone="accent" className="relative overflow-hidden p-6 lg:p-8">
@@ -89,13 +146,15 @@ export default function HomePage() {
         <div className="relative">
           <div className="flex flex-wrap gap-2">
             <Badge tone="accent">Level {plan.level + 1}</Badge>
+            {assessment.latest && (
+              <Badge tone={assessment.latest === 'failed' ? 'warn' : assessment.latest === 'hard' ? 'default' : 'good'}>
+                Felt {RATING_LABEL[assessment.latest]}
+              </Badge>
+            )}
             {plan.recovery ? <Badge tone="warn">Recovery session</Badge> : plan.deload && <Badge tone="warn">Deload week</Badge>}
           </div>
           <h2 className="font-display text-[1.75rem] mt-3 leading-tight">{state.settings.discreet ? 'Daily session' : program.name}</h2>
-          <p className="text-ink-2 text-sm mt-1">
-            {mins} min · {formatVariable('holdSeconds', plan.params.holdSeconds)} rigidity holds · {plan.params.flicks} control flicks ·{' '}
-            {plan.workout.contractions} contractions
-          </p>
+          <p className="text-ink-2 text-sm mt-1">{summaryParts.join(' · ')}</p>
           {lastSessionNote(state.program.lastChange, plan.recovery) && <p className="text-xs text-ink-3 mt-2">{lastSessionNote(state.program.lastChange, plan.recovery)}</p>}
           <div className="flex items-center gap-1.5 mt-5" aria-label={`${todays.length} of ${target} sessions done today`}>
             {Array.from({ length: target }, (_, i) => (
@@ -108,6 +167,18 @@ export default function HomePage() {
           <Button className="mt-5" block size="lg" onClick={() => navigate('/play')}>
             <Icon name="play" size={18} /> {todays.length >= target ? 'Extra session' : 'Start session'}
           </Button>
+          <button
+            type="button"
+            onClick={() => {
+              setRating('right')
+              setDiscomfort(false)
+              setNotes('')
+              setLogOpen(true)
+            }}
+            className="w-full text-center text-xs text-ink-3 hover:text-ink-2 mt-3 py-1"
+          >
+            Trained without the timer? Log completed session
+          </button>
         </div>
       </Card>
 
@@ -146,13 +217,16 @@ export default function HomePage() {
       </div>
 
       {next && (
-        <Card className="mt-3 flex items-center gap-3">
-          <Icon name="target" className="text-accent shrink-0" />
-          <p className="text-sm text-ink-2">
-            Next level: <span className="text-ink">{VARIABLE_LABEL[next.variable].toLowerCase()}</span> {formatVariable(next.variable, next.from)} →{' '}
-            {formatVariable(next.variable, next.to)}
-            {state.settings.autoProgress ? (toGo === 1 ? ' after your next clean, complete session.' : ` after ${toGo} more clean sessions.`) : '.'}
-          </p>
+        <Card className="mt-3 flex items-start gap-3">
+          <Icon name="target" className="text-accent shrink-0 mt-0.5" />
+          <div className="text-sm text-ink-2">
+            <p>
+              Next level: <span className="text-ink">{VARIABLE_LABEL[next.variable].toLowerCase()}</span> {formatVariable(next.variable, next.from)} →{' '}
+              {formatVariable(next.variable, next.to)}
+              {state.settings.autoProgress ? (toGo === 1 ? ' when rated Easy or Normal.' : ` after ${toGo} more Easy/Normal sessions.`) : '.'}
+            </p>
+            <p className="text-xs text-ink-3 mt-1">{assessment.summary}</p>
+          </div>
         </Card>
       )}
       </div>
@@ -166,6 +240,73 @@ export default function HomePage() {
         <QuickLink to="/achievements" icon="trophy" title="Milestones" body={`${Object.keys(state.achievements).length} earned`} />
         {!showRetest && <QuickLink to="/baseline" icon="target" title="Baseline test" body="Measure your hold and speed" />}
       </div>
+
+      <Sheet
+        open={logOpen || !!rateTargetId}
+        onClose={() => {
+          setLogOpen(false)
+          setRateTargetId(null)
+        }}
+        title={rateTargetId ? 'Rate last session' : 'Log completed session'}
+      >
+        <p className="text-sm text-ink-2 mb-4">
+          {rateTargetId ? 'Choose how that session felt to update your next prescription.' : `Log today's ${state.settings.discreet ? 'session' : program.name} workout (level ${plan.level + 1}).`}
+        </p>
+        <div role="radiogroup" aria-label="Difficulty" className="grid grid-cols-2 gap-2">
+          {RATINGS.map((r) => (
+            <button
+              key={r.value}
+              type="button"
+              role="radio"
+              aria-checked={rating === r.value}
+              onClick={() => setRating(r.value)}
+              className={cx(
+                'h-11 rounded-xl border text-sm font-medium transition-colors',
+                rating === r.value ? 'border-transparent bg-surface-2 ring-2 ring-accent text-ink' : 'border-line bg-surface text-ink-2 hover:bg-surface-2',
+              )}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 rounded-2xl border border-line bg-surface px-4">
+          <Toggle checked={discomfort} onChange={setDiscomfort} label="Any discomfort or pain?" />
+        </div>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          placeholder="Optional note"
+          aria-label="Session note"
+          className="mt-3 w-full rounded-2xl border border-line bg-surface p-3 text-sm text-ink placeholder:text-ink-3"
+        />
+        <div className="grid gap-2 mt-5">
+          <Button
+            onClick={() => {
+              if (rateTargetId) {
+                const res = rateSession(rateTargetId, rating, discomfort, notes)
+                setToast(describeChange(res.outcome))
+                setRateTargetId(null)
+              } else {
+                const { rate } = logManualSession({ rating, discomfort, notes })
+                setToast(describeChange(rate.outcome))
+                setLogOpen(false)
+              }
+            }}
+          >
+            Save
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setLogOpen(false)
+              setRateTargetId(null)
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
+      </Sheet>
     </Page>
   )
 }

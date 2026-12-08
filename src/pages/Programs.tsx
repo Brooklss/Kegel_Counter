@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Badge, Button, Card, Icon, IconButton, Page, PageHeader, SectionTitle, Sheet } from '@/components/ui'
 import { allPrograms, currentPlan, deleteCustomProgram, setLevel, switchProgram } from '@/data/actions'
 import { useAppState } from '@/data/store'
-import { formatVariable, maxLevel, startingLevel, VARIABLE_LABEL } from '@/domain/engine'
+import { formatVariable, levelAssessment, maxLevel, RATING_LABEL, startingLevel, VARIABLE_LABEL } from '@/domain/engine'
 import { EXERCISES } from '@/domain/exercises'
 import { compileWorkout } from '@/domain/timeline'
 import type { ProgramDef, ProgressionVar } from '@/domain/types'
@@ -16,6 +16,7 @@ export default function ProgramsPage() {
   const navigate = useNavigate()
   const plan = currentPlan(state)
   const top = maxLevel(plan.program)
+  const assessment = levelAssessment(state.sessions, plan.program.id, plan.level)
   const [pending, setPending] = useState<ProgramDef | null>(null)
   const [openEx, setOpenEx] = useState<string | null>(null)
   const latestBaseline = [...state.baselines].sort((a, b) => b.takenAt.localeCompare(a.takenAt))[0]
@@ -51,10 +52,34 @@ export default function ProgramsPage() {
           </div>
         </div>
         <p className="text-xs text-ink-3 mt-2">
-          {state.settings.autoProgress ? 'Levels change automatically from your ratings. You can still adjust by hand.' : 'Automatic progression is off. Set your level here.'}
+          {state.settings.autoProgress
+            ? 'Progressive overload: Easy or Normal steps up, Hard repeats this level, Too hard/discomfort steps back.'
+            : 'Automatic progression is off. Set your level here.'}
         </p>
+        <div className="mt-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{assessment.summary}</span>
+            {assessment.count > 0 && (
+              <span className="text-ink-3 tabular">
+                {(['easy', 'right', 'hard', 'failed'] as const)
+                  .filter((k) => assessment.counts[k] > 0)
+                  .map((k) => `${assessment.counts[k]} ${RATING_LABEL[k]}`)
+                  .join(' · ')}
+              </span>
+            )}
+          </div>
+        </div>
         <dl className="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-line text-sm">
-          {SHOWN.filter((v) => v === 'holdSeconds' || v === 'reps' || plan.program.progression.includes(v)).map((v) => (
+          {SHOWN.filter((v) => {
+            if (plan.program.progression.includes(v)) return true
+            const ids = new Set(plan.workout.blocks.map((b) => b.exerciseId))
+            if (v === 'holdSeconds' || v === 'restRatio' || v === 'reps') return ids.has('slow-holds') || ids.has('pyramid')
+            if (v === 'flicks') return ids.has('quick-flicks') || ids.has('pulses')
+            if (v === 'elevatorLevels') return ids.has('elevator')
+            if (v === 'ladderSeconds') return ids.has('endurance-ladder')
+            if (v === 'relaxReps') return ids.has('reverse-kegel')
+            return v === 'sets' || v === 'sessionsPerDay'
+          }).map((v) => (
             <div key={v}>
               <dt className="text-xs text-ink-3">{VARIABLE_LABEL[v]}</dt>
               <dd className="tabular">{formatVariable(v, plan.params[v])}</dd>

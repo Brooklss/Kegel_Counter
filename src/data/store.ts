@@ -26,6 +26,8 @@ export interface Settings {
   voice: boolean
   /** 0–1 */
   volume: number
+  /** Keep audio/haptic timer running if the screen locks or app goes to background. */
+  keepRunningInBackground: boolean
   /** Let the engine change your level from your ratings. Off = you set the level yourself. */
   autoProgress: boolean
   remindersEnabled: boolean
@@ -42,6 +44,9 @@ export interface AppState {
   customPrograms: ProgramDef[]
   sessions: SessionLog[]
   baselines: BaselineTest[]
+  /** Tombstones for deleted items so cloud sync deletes them instead of re-downloading them. */
+  deletedSessionIds?: string[]
+  deletedProgramIds?: string[]
   /** achievement id → ISO time earned */
   achievements: Record<string, string>
   rhythmBest: number
@@ -84,6 +89,7 @@ export function defaultState(): AppState {
       tones: true,
       voice: false,
       volume: 0.6,
+      keepRunningInBackground: false,
       autoProgress: true,
       remindersEnabled: true,
       pushEnabled: false,
@@ -93,6 +99,8 @@ export function defaultState(): AppState {
     customPrograms: [],
     sessions: [],
     baselines: [],
+    deletedSessionIds: [],
+    deletedProgramIds: [],
     achievements: {},
     rhythmBest: 0,
   }
@@ -137,7 +145,13 @@ export const store = {
         // Drop data from removed features (the symptom journal) so it isn't carried around or exported.
         const { symptoms: _symptoms, ...rest } = saved as AppState & { symptoms?: unknown }
         const { customMetric: _metric, ...settings } = (saved.settings ?? {}) as Settings & { customMetric?: unknown }
-        state = { ...d, ...rest, settings: { ...d.settings, ...settings } }
+        state = {
+          ...d,
+          ...rest,
+          deletedSessionIds: rest.deletedSessionIds ?? [],
+          deletedProgramIds: rest.deletedProgramIds ?? [],
+          settings: { ...d.settings, ...settings },
+        }
         // The postpartum program was retired; move anyone on it to Foundations at the same level.
         if (state.program.programId === 'postpartum') state = { ...state, program: { ...state.program, programId: 'beginner' } }
       }

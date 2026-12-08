@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { coach } from '@/audio/coach'
 import { Badge, Button, Icon, IconButton, Sheet } from '@/components/ui'
-import { currentPlan, rateSession, saveSession, updateSettings, type RateResult } from '@/data/actions'
+import { currentPlan, deleteSession, rateSession, saveSession, updateSettings, type RateResult } from '@/data/actions'
 import { store, uid, useSettings } from '@/data/store'
 import { EXERCISE_BY_ID } from '@/domain/exercises'
 import { formatVariable } from '@/domain/engine'
@@ -76,7 +76,7 @@ export default function PlayerPage() {
     [navigate, plan, sessionId],
   )
 
-  const player = usePlayer(plan.workout, onEnter, onFinish)
+  const player = usePlayer(plan.workout, onEnter, onFinish, { keepRunningInBackground: settings.keepRunningInBackground })
   useWakeLock(phase === 'playing' && player.status === 'running')
 
   const begin = () => {
@@ -85,7 +85,7 @@ export default function PlayerPage() {
     player.start()
   }
 
-  // Keyboard: space = pause/resume, → = skip phase, Esc = end.
+  // Keyboard: space = pause/resume, ← = previous, → = skip phase, Esc = end.
   useEffect(() => {
     if (phase !== 'playing') return
     const onKey = (e: KeyboardEvent) => {
@@ -95,6 +95,7 @@ export default function PlayerPage() {
         if (player.status === 'running') player.pause()
         else player.resume()
       } else if (e.code === 'ArrowRight') player.skipStep()
+      else if (e.code === 'ArrowLeft') player.prevStep()
       else if (e.code === 'Escape') {
         player.pause()
         setConfirmEnd(true)
@@ -110,9 +111,15 @@ export default function PlayerPage() {
     return (
       <RateView
         completed={result.completed}
+        plan={plan}
+        autoProgress={settings.autoProgress}
         onSubmit={(rating, discomfort, notes) => {
           setRate(rateSession(sessionId, rating, discomfort, notes))
           setPhase('summary')
+        }}
+        onDiscard={() => {
+          deleteSession(sessionId)
+          navigate('/', { replace: true })
         }}
       />
     )
@@ -160,6 +167,12 @@ export default function PlayerPage() {
         </button>
         <div className="flex items-center gap-1">
           <IconButton
+            label={discreet ? 'Turn discreet mode off' : 'Turn discreet mode on'}
+            onClick={() => updateSettings({ discreet: !discreet })}
+          >
+            <Icon name="eyeOff" className={cx(!discreet && 'opacity-40')} />
+          </IconButton>
+          <IconButton
             label={settings.tones || settings.voice ? 'Mute sounds' : 'Turn sounds on'}
             onClick={() => updateSettings(settings.tones || settings.voice ? { tones: false, voice: false } : { tones: true })}
           >
@@ -171,11 +184,28 @@ export default function PlayerPage() {
       <ProgressBar overall={player.overall} />
 
       {/* stage */}
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-5 px-5 py-4" aria-live="polite">
+      <div
+        className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-5 px-5 py-4"
+        aria-live={paused || gettingReady || (step?.seconds ?? 0) >= 2 ? 'polite' : 'off'}
+      >
         <Orb intensity={player.intensity} stepProgress={player.stepProgress} step={step} reduced={reduced}>
-          <span className="font-display text-5xl tabular text-white/95 drop-shadow">{player.secondsLeft}</span>
+          <span className="font-display text-5xl tabular text-white/95 drop-shadow">
+            {step && step.seconds < 1 ? '·' : player.secondsLeft}
+          </span>
         </Orb>
         <div className="text-center w-full max-w-sm">
+          {!paused && step && step.seconds < 1.5 ? (
+            <div>
+              {ins && (
+                <>
+                  <div className={cx('font-display text-[2.6rem] leading-none tracking-tight', step.cue === 'lock' && 'text-gradient')}>{ins.label}</div>
+                  {ins.cue && <p className="text-ink text-lg mt-3 leading-snug">{ins.cue}</p>}
+                  {reps && <p className="text-ink-3 text-sm mt-2 tabular">{reps}</p>}
+                  {discreet && <BreathDots breath={step.breath} />}
+                </>
+              )}
+            </div>
+          ) : (
           <AnimatePresence mode="wait">
             <motion.div
               key={paused ? 'paused' : player.index}
@@ -214,25 +244,36 @@ export default function PlayerPage() {
               )}
             </motion.div>
           </AnimatePresence>
+          )}
         </div>
       </div>
 
       {/* controls */}
-      <div className="flex items-center justify-center gap-6 pb-5 pt-2 shrink-0">
-        <IconButton label="Skip exercise" onClick={player.skipBlock} className="size-14">
-          <Icon name="skip" />
-        </IconButton>
-        <button
-          type="button"
-          aria-label={paused ? 'Resume' : 'Pause'}
-          onClick={paused ? player.resume : player.pause}
-          className="size-20 rounded-full bg-accent-gradient text-on-accent grid place-items-center shadow-[0_10px_40px_-12px_var(--accent-b)] active:scale-95 transition-transform"
-        >
-          <Icon name={paused ? 'play' : 'pause'} size={28} strokeWidth={2.4} />
-        </button>
-        <IconButton label="Skip phase" onClick={player.skipStep} className="size-14">
-          <Icon name="chevronRight" />
-        </IconButton>
+      <div className="flex flex-col items-center gap-2 pb-5 pt-2 shrink-0">
+        <div className="flex items-center justify-center gap-5">
+          <IconButton label="Previous phase" onClick={player.prevStep} className="size-13">
+            <Icon name="chevronLeft" />
+          </IconButton>
+          <button
+            type="button"
+            aria-label={paused ? 'Resume' : 'Pause'}
+            onClick={paused ? player.resume : player.pause}
+            className="size-20 rounded-full bg-accent-gradient text-on-accent grid place-items-center shadow-[0_10px_40px_-12px_var(--accent-b)] active:scale-95 transition-transform"
+          >
+            <Icon name={paused ? 'play' : 'pause'} size={28} strokeWidth={2.4} />
+          </button>
+          <IconButton label="Skip phase" onClick={player.skipStep} className="size-13">
+            <Icon name="chevronRight" />
+          </IconButton>
+        </div>
+        <div className="flex items-center gap-5 text-xs text-ink-3">
+          <button type="button" onClick={player.restartBlock} className="hover:text-ink py-1 px-2">
+            Restart part
+          </button>
+          <button type="button" onClick={player.skipBlock} className="hover:text-ink py-1 px-2 inline-flex items-center gap-1">
+            Skip part <Icon name="skip" size={14} />
+          </button>
+        </div>
       </div>
 
       <Sheet
@@ -273,7 +314,7 @@ export default function PlayerPage() {
         }}
         title="End session?"
       >
-        <p className="text-ink-2">What you've done so far will be saved.</p>
+        <p className="text-ink-2">Save to rate if Level {plan.level + 1} felt Easy, Normal, or Hard for progressive overload — or discard without logging.</p>
         <div className="grid gap-2.5 mt-6">
           <Button
             onClick={() => {
@@ -281,7 +322,19 @@ export default function PlayerPage() {
               player.end()
             }}
           >
-            End and save
+            End &amp; rate
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirmEnd(false)
+              platform.haptics.stop()
+              coach.silence()
+              player.discard()
+              navigate('/', { replace: true })
+            }}
+          >
+            Discard workout
           </Button>
           <Button
             variant="secondary"
@@ -344,15 +397,15 @@ function Intro({ plan, onBegin, onClose }: { plan: ReturnType<typeof currentPlan
         </div>
         <h1 className="font-display text-[2.4rem] leading-tight">{settings.discreet ? 'Session' : plan.program.name}</h1>
         <p className="text-ink-2 mt-1">
-          About {mins} min · {plan.workout.blocks.length} parts · {formatVariable('holdSeconds', plan.params.holdSeconds)} holds
+          About {mins} min · {plan.workout.blocks.length} parts{!settings.discreet && plan.workout.blocks.some((b) => b.holdSeconds > 0) ? ` · ${formatVariable('holdSeconds', plan.params.holdSeconds)} holds` : ''}
         </p>
       </div>
       <ol className="grid grid-cols-[minmax(0,1fr)] gap-2">
         {plan.workout.blocks.map((b, i) => (
           <li key={i} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 min-w-0">
             <div className="min-w-0">
-              <div className="font-medium">{b.name}</div>
-              <div className="text-sm text-ink-3 line-clamp-2">{EXERCISE_BY_ID[b.exerciseId].summary}</div>
+              <div className="font-medium">{settings.discreet ? `Part ${i + 1}` : b.name}</div>
+              {!settings.discreet && <div className="text-sm text-ink-3 line-clamp-2">{EXERCISE_BY_ID[b.exerciseId].summary}</div>}
             </div>
             <div className="text-sm text-ink-2 tabular shrink-0 text-right">
               {b.sets > 1 ? `${b.sets} × ` : ''}
@@ -376,6 +429,9 @@ function Intro({ plan, onBegin, onClose }: { plan: ReturnType<typeof currentPlan
         )}
         <Chip on={settings.discreet} onClick={() => updateSettings({ discreet: !settings.discreet })}>
           Discreet
+        </Chip>
+        <Chip on={settings.keepRunningInBackground} onClick={() => updateSettings({ keepRunningInBackground: !settings.keepRunningInBackground })}>
+          Screen-off audio
         </Chip>
       </div>
       <p className="text-sm text-ink-2 mt-5">

@@ -4,10 +4,12 @@ import { Link } from 'react-router'
 import { AchievementGlyph, ACHIEVEMENT_BY_ID } from '@/components/AchievementBadge'
 import { Button, Card, Stat } from '@/components/ui'
 import type { RateResult } from '@/data/actions'
+import { useSettings } from '@/data/store'
 import { describeChange } from '@/domain/engine'
 import type { PlayerResult } from './usePlayer'
 
 export function SummaryView({ result, rate, onDone }: { result: PlayerResult; rate: RateResult; onDone: () => void }) {
+  const { discreet } = useSettings()
   const fmtMin = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto w-full max-w-md px-5 pt-safe pb-safe flex flex-col min-h-dvh">
@@ -78,7 +80,7 @@ export function SummaryView({ result, rate, onDone }: { result: PlayerResult; ra
             {result.sets.map((s) => (
               <li key={`${s.blockIndex}-${s.setIndex}`} className="flex justify-between">
                 <span>
-                  {s.exerciseId.replace(/-/g, ' ')} · set {s.setIndex + 1}
+                  {discreet ? `part ${s.blockIndex + 1}` : s.exerciseId.replace(/-/g, ' ')} · set {s.setIndex + 1}
                 </span>
                 <span className="tabular">
                   {s.completedReps}/{s.targetReps}

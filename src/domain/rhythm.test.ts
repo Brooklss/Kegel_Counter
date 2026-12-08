@@ -22,4 +22,8 @@ describe('rhythm', () => {
     expect(perfect.accuracy).toBe(100)
     expect(idle.accuracy).toBeLessThan(80)
   })
+  it('scales hold length when maxHold is provided', () => {
+    const p = makePattern(60, 42, { maxHold: 9 })
+    expect(p.some((w) => w.end - w.start > 6)).toBe(true)
+  })
 })

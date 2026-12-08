@@ -3,14 +3,15 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BaselineTest } from '@/components/BaselineTest'
 import { Button, Icon, IconButton } from '@/components/ui'
-import { addBaseline, getProgram } from '@/data/actions'
+import { addBaseline, getProgram, setLevel } from '@/data/actions'
 import { useAppState } from '@/data/store'
 import { startingLevel } from '@/domain/engine'
 
 export default function BaselinePage() {
   const navigate = useNavigate()
   const state = useAppState()
-  const [done, setDone] = useState<{ before: number; after: number; hold: number; prevHold?: number } | null>(null)
+  const [done, setDone] = useState<{ before: number; after: number; suggested: number; hold: number; prevHold?: number } | null>(null)
+  const [matchedDown, setMatchedDown] = useState(false)
   const prev = [...state.baselines].sort((a, b) => b.takenAt.localeCompare(a.takenAt))[0]
 
   return (
@@ -34,19 +35,39 @@ export default function BaselinePage() {
             <p className="text-ink-2 mt-2">
               {done.after > done.before
                 ? `Your level moved up from ${done.before + 1} to ${done.after + 1} to match.`
-                : 'Your current level already fits. Keep going.'}
+                : matchedDown
+                  ? `Your level adjusted to ${done.suggested + 1} to match your baseline.`
+                  : done.suggested < done.before
+                    ? `This baseline matches level ${done.suggested + 1} (you are currently on level ${done.before + 1}).`
+                    : 'Your current level already fits. Keep going.'}
             </p>
-            <Button size="lg" className="mt-8" onClick={() => navigate('/progress')}>
-              See progress
-            </Button>
+            <div className="grid gap-2.5 mt-8">
+              {done.suggested < done.before && !matchedDown && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => {
+                    setLevel(done.suggested)
+                    setMatchedDown(true)
+                  }}
+                >
+                  Adjust level to {done.suggested + 1}
+                </Button>
+              )}
+              <Button size="lg" onClick={() => navigate('/progress')}>
+                See progress
+              </Button>
+            </div>
           </div>
         ) : (
           <BaselineTest
             onComplete={(r) => {
               const before = state.program.level
               addBaseline(r, true)
-              const after = Math.max(before, startingLevel(getProgram(state.program.programId), r))
-              setDone({ before, after, hold: r.longestHoldSeconds, prevHold: prev?.longestHoldSeconds })
+              const suggested = startingLevel(getProgram(state.program.programId), r)
+              const after = Math.max(before, suggested)
+              setMatchedDown(false)
+              setDone({ before, after, suggested, hold: r.longestHoldSeconds, prevHold: prev?.longestHoldSeconds })
             }}
           />
         )}

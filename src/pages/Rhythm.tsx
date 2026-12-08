@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { coach } from '@/audio/coach'
 import { AccountBadge } from '@/components/AccountBadge'
-import { Button, Icon, IconButton } from '@/components/ui'
-import { recordRhythm } from '@/data/actions'
+import { Button, Icon, IconButton, Segmented } from '@/components/ui'
+import { currentPlan, recordRhythm } from '@/data/actions'
 import { useAppState } from '@/data/store'
 import { makePattern, RhythmScorer, targetOn, type Window } from '@/domain/rhythm'
 import { platform } from '@/platform'
 
-const DURATION = 60
 /** Seconds of the future visible to the right of the playhead. */
 const LOOKAHEAD = 6
 const LOOKBEHIND = 2
@@ -17,26 +16,32 @@ type Stage = 'intro' | 'playing' | 'done'
 
 export default function RhythmPage() {
   const navigate = useNavigate()
-  const { rhythmBest } = useAppState()
+  const state = useAppState()
+  const { rhythmBest } = state
+  const plan = currentPlan(state)
+  const [duration, setDuration] = useState<30 | 60 | 90>(60)
+  const [matchLevel, setMatchLevel] = useState(true)
   const [stage, setStage] = useState<Stage>('intro')
   const [score, setScore] = useState(0)
   const [live, setLive] = useState(100)
   const [prevBest, setPrevBest] = useState(rhythmBest)
   const canvas = useRef<HTMLCanvasElement>(null)
   const pressed = useRef(false)
+  const stageRef = useRef<Stage>(stage)
+  stageRef.current = stage
   const raf = useRef(0)
 
-  const setPressed = (v: boolean) => {
+  const setPressed = useCallback((v: boolean) => {
     if (pressed.current === v) return
     pressed.current = v
-    if (stage === 'playing') platform.haptics.play(v ? 'squeeze' : 'release')
-  }
+    if (stageRef.current === 'playing') platform.haptics.play(v ? 'squeeze' : 'release')
+  }, [])
 
   const start = useCallback(() => {
     coach.unlock()
     setPrevBest(rhythmBest)
     setStage('playing')
-    const pattern = makePattern(DURATION)
+    const pattern = makePattern(duration, Date.now(), { maxHold: matchLevel ? plan.params.holdSeconds : 6 })
     const scorer = new RhythmScorer(pattern)
     const history: Array<{ t: number; on: boolean }> = []
     const t0 = performance.now() + 50
@@ -50,15 +55,15 @@ export default function RhythmPage() {
       scorer.sample(t, dt, pressed.current)
       history.push({ t, on: pressed.current })
       while (history.length && history[0].t < t - LOOKBEHIND - 0.5) history.shift()
-      draw(canvas.current, pattern, history, t)
+      draw(canvas.current, pattern, history, t, duration)
       if (now - lastLive > 250) {
         setLive(scorer.accuracy)
         lastLive = now
       }
-      if (t >= DURATION) {
+      if (t >= duration) {
         const final = scorer.accuracy
         setScore(final)
-        recordRhythm(final, DURATION, Math.round(scorer.pressedTime))
+        recordRhythm(final, duration, Math.round(scorer.pressedTime))
         platform.haptics.play('done')
         coach.tone('done')
         setStage('done')
@@ -67,7 +72,7 @@ export default function RhythmPage() {
       raf.current = requestAnimationFrame(frame)
     }
     raf.current = requestAnimationFrame(frame)
-  }, [rhythmBest])
+  }, [rhythmBest, duration, matchLevel, plan.params.holdSeconds])
 
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
@@ -82,7 +87,7 @@ export default function RhythmPage() {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  })
+  }, [stage, setPressed])
 
   return (
     <div className="fixed inset-0 z-40 bg-bg flex flex-col pt-safe pb-safe">
@@ -105,11 +110,31 @@ export default function RhythmPage() {
           <Icon name="waves" size={40} className="mx-auto text-accent" />
           <h1 className="font-display text-3xl mt-4">Rhythm</h1>
           <p className="text-ink-2 mt-3">
-            A line flows towards you. When it rises, squeeze and hold your finger on the screen. When it falls, let go of both. Sixty seconds, scored on
-            timing.
+            A line flows towards you. When it rises, squeeze and hold your finger on the screen. When it falls, let go of both. Scored on timing.
           </p>
-          <p className="text-sm text-ink-3 mt-3">Best so far: {rhythmBest}%</p>
-          <Button size="lg" className="mt-8" onClick={start}>
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <Segmented
+              label="Duration"
+              value={String(duration)}
+              onChange={(v) => setDuration(Number(v) as 30 | 60 | 90)}
+              options={[
+                { value: '30', label: '30s' },
+                { value: '60', label: '60s' },
+                { value: '90', label: '90s' },
+              ]}
+            />
+            <Segmented
+              label="Hold pace"
+              value={matchLevel ? 'level' : 'standard'}
+              onChange={(v) => setMatchLevel(v === 'level')}
+              options={[
+                { value: 'level', label: `My level (up to ${plan.params.holdSeconds}s)` },
+                { value: 'standard', label: 'Standard (up to 6s)' },
+              ]}
+            />
+          </div>
+          <p className="text-sm text-ink-3 mt-4">Best so far: {rhythmBest}%</p>
+          <Button size="lg" className="mt-6" onClick={start}>
             Start
           </Button>
         </div>
@@ -154,7 +179,7 @@ function css(name: string) {
 }
 
 /** Target line (where you should be) and your trail (where you were), scrolling right → left. */
-function draw(el: HTMLCanvasElement | null, pattern: Window[], history: Array<{ t: number; on: boolean }>, t: number) {
+function draw(el: HTMLCanvasElement | null, pattern: Window[], history: Array<{ t: number; on: boolean }>, t: number, duration: number) {
   if (!el) return
   const dpr = window.devicePixelRatio || 1
   const w = el.clientWidth
@@ -244,5 +269,5 @@ function draw(el: HTMLCanvasElement | null, pattern: Window[], history: Array<{ 
   ctx.fillStyle = ink3
   ctx.font = '500 13px "Inter Variable", sans-serif'
   ctx.textAlign = 'right'
-  ctx.fillText(`${Math.max(0, Math.ceil(DURATION - t))}s`, w - 16, 24)
+  ctx.fillText(`${Math.max(0, Math.ceil(duration - t))}s`, w - 16, 24)
 }

@@ -1,6 +1,7 @@
 import { TRAINING } from '@/config/training'
+import { weekKey } from './stats'
 import { compileWorkout } from './timeline'
-import type { CompiledWorkout, ProgramDef, ProgramId, ProgramState, ProgressionVar, Rating, TrainingParams } from './types'
+import type { CompiledWorkout, ProgramDef, ProgramId, ProgramState, ProgressionVar, Rating, SessionLog, TrainingParams } from './types'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Progressive overload engine.
@@ -103,6 +104,34 @@ export function isDeloadWeek(startedAt: string, now: Date): boolean {
   return programWeek(startedAt, now) % n === n - 1
 }
 
+/**
+ * Checks whether a deload is due right now.
+ * When `sessions` is provided, counts actual active training weeks since `startedAt`
+ * (so missed weeks don't force a deload on a user's first week back).
+ * Falls back to calendar-week `isDeloadWeek` when `sessions` is omitted.
+ */
+export function isDeloadDue(startedAt: string, now: Date, sessions?: SessionLog[]): boolean {
+  if (!sessions) return isDeloadWeek(startedAt, now)
+  const n = TRAINING.deloadEveryNthWeek
+  const startDay = localDayIndex(new Date(startedAt))
+  const curWk = weekKey(now)
+  const workoutsSinceStart = sessions.filter((s) => (s.kind ?? 'workout') === 'workout' && localDayIndex(new Date(s.startedAt)) >= startDay)
+  if (workoutsSinceStart.length === 0) return false
+
+  const priorWeeks = new Set<string>()
+  let latestMs = 0
+  for (const s of workoutsSinceStart) {
+    const d = new Date(s.startedAt)
+    if (d.getTime() > latestMs) latestMs = d.getTime()
+    const wk = weekKey(d)
+    if (wk < curWk) priorWeeks.add(wk)
+  }
+
+  // If the user hasn't trained in 14+ days, they are already rested—don't force a comeback deload.
+  if (now.getTime() - latestMs >= 14 * DAY) return false
+  return priorWeeks.size > 0 && priorWeeks.size % (n - 1) === 0
+}
+
 /** ~70% volume: fewer reps and flicks; hold times and relaxation stay the same. */
 export function applyDeload(params: TrainingParams): TrainingParams {
   const f = TRAINING.deloadVolumeFactor
@@ -128,10 +157,10 @@ export interface SessionPlan {
   maxed: boolean
 }
 
-export function planSession(program: ProgramDef, state: ProgramState, now: Date = new Date()): SessionPlan {
+export function planSession(program: ProgramDef, state: ProgramState, now: Date = new Date(), sessions?: SessionLog[]): SessionPlan {
   const level = Math.min(state.level, maxLevel(program))
   const recovery = state.lastChange?.recovery === true
-  const deload = recovery || isDeloadWeek(state.startedAt, now)
+  const deload = recovery || isDeloadDue(state.startedAt, now, sessions)
   const base = paramsForLevel(program, level)
   let params = deload ? applyDeload(base) : base
   if (recovery) params = { ...params, relaxReps: Math.min(TRAINING.caps.relaxReps.max, params.relaxReps + TRAINING.recoveryExtraRelaxReps) }
@@ -166,6 +195,8 @@ export interface RatingInput {
   at: string
   /** Automatic progression. When false, the level never changes automatically. Safety rules still apply. */
   adaptive: boolean
+  /** Optional session history so deload checks use active training weeks. */
+  sessions?: SessionLog[]
 }
 
 export function recentDiscomfort(discomfortAt: string[], at: string): number {
@@ -235,7 +266,7 @@ export function applyRating(program: ProgramDef, state: ProgramState, input: Rat
     s.lastChange = { at: input.at, kind: 'repeat' }
     return { state: s, outcome }
   }
-  if (isDeloadWeek(s.startedAt, new Date(input.at))) {
+  if (isDeloadDue(s.startedAt, new Date(input.at), input.sessions)) {
     // No progression during a deload week; keep momentum so the first good session after it can progress.
     s.goodStreak = Math.min(s.goodStreak + 1, need - 1)
     outcome.change = 'deload'
@@ -262,14 +293,21 @@ export function applyRating(program: ProgramDef, state: ProgramState, input: Rat
 
 // ── Baseline → starting level ──────────────────────────────────────────────
 
+const HOLD_EXERCISES = new Set(['slow-holds', 'pyramid', 'endurance-ladder', 'knack', 'elevator'])
+const FLICK_EXERCISES = new Set(['quick-flicks', 'pulses'])
+
 export function startingLevel(program: ProgramDef, baseline: { longestHoldSeconds: number; flicksIn10s: number }): number {
   const holdTarget = Math.max(program.base.holdSeconds, baseline.longestHoldSeconds * TRAINING.baselineHoldFactor)
   const flickTarget = Math.max(program.base.flicks, baseline.flicksIn10s * TRAINING.baselineFlickFactor)
+  const usesHold = program.blocks.some((b) => HOLD_EXERCISES.has(b.exercise))
+  const usesFlick = program.blocks.some((b) => FLICK_EXERCISES.has(b.exercise))
   const limit = Math.min(TRAINING.maxStartLevel, maxLevel(program))
   let best = 0
   for (let L = 1; L <= limit; L++) {
     const p = paramsForLevel(program, L)
-    if (p.holdSeconds <= holdTarget && p.flicks <= flickTarget) best = L
+    const holdOk = !usesHold || p.holdSeconds <= holdTarget
+    const flickOk = !usesFlick || p.flicks <= flickTarget
+    if (holdOk && flickOk) best = L
     else break
   }
   return best
@@ -307,6 +345,41 @@ export function formatVariable(v: ProgressionVar, value: number): string {
   }
 }
 
+export const RATING_LABEL: Record<Rating, string> = {
+  easy: 'Easy',
+  right: 'Normal',
+  hard: 'Hard',
+  failed: 'Fatigued',
+}
+
+export interface LevelAssessment {
+  count: number
+  latest?: Rating
+  counts: Record<Rating, number>
+  summary: string
+}
+
+/** Summarises how the user's sessions at `programId` + `level` felt for progressive overload. */
+export function levelAssessment(sessions: SessionLog[], programId: ProgramId, level: number): LevelAssessment {
+  const counts: Record<Rating, number> = { easy: 0, right: 0, hard: 0, failed: 0 }
+  const atLevel = sessions
+    .filter((s) => (s.kind ?? 'workout') === 'workout' && s.programId === programId && s.level === level && s.rating)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+  for (const s of atLevel) counts[s.rating!] += 1
+  const latest = atLevel[0]?.rating
+  if (atLevel.length === 0) {
+    return { count: 0, counts, summary: 'New level — finish a session to see if it feels Easy, Normal, or Hard.' }
+  }
+  const latestLabel = RATING_LABEL[latest!]
+  const summary =
+    latest === 'easy' || latest === 'right'
+      ? `Last session at this level felt ${latestLabel} — ready to step up on a clean completion.`
+      : latest === 'hard'
+        ? `Last session at this level felt Hard — repeating until every rep is clean.`
+        : `Last session at this level felt Fatigued — easing into recovery.`
+  return { count: atLevel.length, latest, counts, summary }
+}
+
 export function describeChange(outcome: RatingOutcome): string {
   const name = outcome.variable ? VARIABLE_LABEL[outcome.variable].toLowerCase() : 'one variable'
   switch (outcome.change) {
@@ -317,7 +390,7 @@ export function describeChange(outcome: RatingOutcome): string {
     case 'repeat':
       return outcome.recovery
         ? 'Next session is a lighter recovery session with extra reverse Kegels.'
-        : 'Same prescription next time, to make every rep solid before stepping up.'
+        : 'Same prescription next time, so this level feels Normal before stepping up.'
     case 'partial':
       return "Partial session saved. We'll hold this level until you complete every rep."
     case 'counting':

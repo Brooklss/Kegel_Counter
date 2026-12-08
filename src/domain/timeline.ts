@@ -59,7 +59,11 @@ function expandRep(exerciseId: keyof typeof EXERCISE_BY_ID, params: TrainingPara
 const round1 = (x: number) => Math.round(x * 10) / 10
 
 /** Exercises whose squeezes count as quality contractions (breathing and relaxation work don't). */
-const QUALITY = new Set(['hold', 'flick'])
+export const QUALITY_COUNTS = new Set(['hold', 'flick'])
+
+export function isQualityExercise(exerciseId: keyof typeof EXERCISE_BY_ID): boolean {
+  return QUALITY_COUNTS.has(EXERCISE_BY_ID[exerciseId].counts)
+}
 
 /** Turn a program + params into a flat, timed list of steps for the player. */
 export function compileWorkout(program: Pick<ProgramDef, 'blocks'>, params: TrainingParams): CompiledWorkout {
@@ -162,7 +166,7 @@ export function compileWorkout(program: Pick<ProgramDef, 'blocks'>, params: Trai
     steps,
     totalSeconds: round1(steps.reduce((a, s) => a + s.seconds, 0)),
     tensionSeconds: round1(steps.reduce((a, s) => a + (s.tension ? s.seconds : 0), 0)),
-    contractions: steps.filter((s) => s.kind === 'contract' && s.from <= 0.05 && s.to > 0 && QUALITY.has(EXERCISE_BY_ID[s.exerciseId].counts)).length,
+    contractions: steps.filter((s) => s.kind === 'contract' && s.from <= 0.05 && s.to > 0 && QUALITY_COUNTS.has(EXERCISE_BY_ID[s.exerciseId].counts)).length,
   }
 }
 

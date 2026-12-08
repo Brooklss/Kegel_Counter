@@ -163,8 +163,14 @@ export default function SettingsPage() {
           </button>
         </div>
         <Toggle
+          label="Keep running in background"
+          description="Keeps audio and vibration cues going if your screen locks or you switch apps."
+          checked={s.keepRunningInBackground}
+          onChange={(v) => updateSettings({ keepRunningInBackground: v })}
+        />
+        <Toggle
           label="Automatic progression"
-          description="Level up after two good sessions, ease off after hard ones. Turn off to set your level by hand on the Programs page."
+          description="Step up after a clean, complete session; hold steady if hard or partial; ease off on fatigue or discomfort."
           checked={s.autoProgress}
           onChange={(v) => updateSettings({ autoProgress: v })}
         />
@@ -175,7 +181,7 @@ export default function SettingsPage() {
         Reminders
       </SectionTitle>
       <Card>
-        <Toggle label="Reminders" description="Three short sessions a day works best." checked={s.remindersEnabled} onChange={(v) => updateSettings({ remindersEnabled: v })} />
+        <Toggle label="Reminders" description="Consistent daily sessions work best (most programs start at 2 a day)." checked={s.remindersEnabled} onChange={(v) => updateSettings({ remindersEnabled: v })} />
         {s.remindersEnabled && (
           <>
             <ul className="grid gap-3 mt-2">

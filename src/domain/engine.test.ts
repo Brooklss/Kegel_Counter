@@ -3,7 +3,9 @@ import { TRAINING } from '@/config/training'
 import {
   applyDeload,
   applyRating,
+  isDeloadDue,
   isDeloadWeek,
+  levelAssessment,
   maxLevel,
   newProgramState,
   nextStep,
@@ -15,7 +17,7 @@ import {
 } from './engine'
 import { ensureRelaxation, hasRelaxation, PROGRAMS, PROGRAM_BY_ID } from './programs'
 import { compileWorkout } from './timeline'
-import type { ProgramState, ProgressionVar, Rating } from './types'
+import type { ProgramState, ProgressionVar, Rating, SessionLog } from './types'
 
 const beginner = PROGRAM_BY_ID.beginner
 const START = '2026-01-05T09:00:00' // a Monday, local time
@@ -213,6 +215,33 @@ describe('deload weeks', () => {
     r = rate(r.state, 'easy', day(28)) // first session after the deload week
     expect(r.state.level).toBe(1)
   })
+
+  it('deloads based on active training weeks when session history is provided', () => {
+    const mk = (n: number): SessionLog => ({
+      id: `s-${n}`,
+      startedAt: day(n),
+      endedAt: day(n),
+      programId: 'beginner',
+      programName: 'Foundations',
+      level: 0,
+      deload: false,
+      completed: true,
+      discomfort: false,
+      durationSeconds: 300,
+      tensionSeconds: 60,
+      longestHoldSeconds: 5,
+      flicks: 8,
+      contractions: 20,
+      sets: [],
+      updatedAt: day(n),
+    })
+    // Only trained in Week 0, skipped Weeks 1 and 2 → Week 3 should NOT be a deload.
+    expect(isDeloadDue(START, new Date(day(22)), [mk(0)])).toBe(false)
+    // Trained in Weeks 0, 1, 2 → Week 3 IS a deload.
+    expect(isDeloadDue(START, new Date(day(22)), [mk(0), mk(7), mk(14)])).toBe(true)
+    // After a 15-day layoff, comeback week is NOT forced into deload.
+    expect(isDeloadDue(START, new Date(day(30)), [mk(0), mk(7), mk(14)])).toBe(false)
+  })
 })
 
 describe('safety', () => {
@@ -252,5 +281,41 @@ describe('baseline', () => {
     expect(retestDue(undefined)).toBe(true)
     expect(retestDue(day(0), new Date(day(27)))).toBe(false)
     expect(retestDue(day(0), new Date(day(28, 10)))).toBe(true)
+  })
+  it('ignores unused flick metric on hold-only custom programs', () => {
+    const holdOnly = { ...beginner, id: 'hold-only', progression: ['holdSeconds', 'reps'] as ProgressionVar[], blocks: [{ exercise: 'slow-holds' as const }, { exercise: 'reverse-kegel' as const }] }
+    const L = startingLevel(holdOnly, { longestHoldSeconds: 15, flicksIn10s: 2 })
+    expect(L).toBeGreaterThan(0)
+  })
+})
+
+describe('levelAssessment', () => {
+  it('reports new level when no rated sessions exist and summarizes Easy/Normal/Hard counts', () => {
+    expect(levelAssessment([], 'beginner', 1).count).toBe(0)
+    const mk = (id: string, rating: Rating, offsetDays: number): SessionLog => ({
+      id,
+      startedAt: day(offsetDays),
+      endedAt: day(offsetDays),
+      programId: 'beginner',
+      programName: 'Foundations',
+      level: 1,
+      deload: false,
+      completed: true,
+      rating,
+      discomfort: false,
+      durationSeconds: 300,
+      tensionSeconds: 60,
+      longestHoldSeconds: 5,
+      flicks: 8,
+      contractions: 20,
+      sets: [],
+      updatedAt: day(offsetDays),
+    })
+    const res = levelAssessment([mk('a', 'hard', 1), mk('b', 'right', 2)], 'beginner', 1)
+    expect(res.count).toBe(2)
+    expect(res.latest).toBe('right')
+    expect(res.counts.hard).toBe(1)
+    expect(res.counts.right).toBe(1)
+    expect(res.summary).toContain('Normal')
   })
 })

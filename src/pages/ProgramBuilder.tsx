@@ -80,33 +80,90 @@ export default function ProgramBuilderPage() {
 
       <SectionTitle action={<span className="text-xs text-ink-3 tabular">≈ {Math.round(workout.totalSeconds / 60)} min</span>}>Exercises</SectionTitle>
       <div className="grid gap-2">
-        {blocks.map((b, i) => (
-          <Card key={i} className="p-3 flex items-center gap-2">
-            <div className="flex flex-col">
-              <IconButton label="Move up" className="size-7" onClick={() => move(i, -1)} disabled={i === 0}>
-                <Icon name="chevronLeft" size={16} className="rotate-90" />
-              </IconButton>
-              <IconButton label="Move down" className="size-7" onClick={() => move(i, 1)} disabled={i === blocks.length - 1}>
-                <Icon name="chevronRight" size={16} className="rotate-90" />
-              </IconButton>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-medium">{EXERCISE_BY_ID[b.exercise].name}</div>
-              <div className="text-xs text-ink-3">{workout.blocks[i] ? `${workout.blocks[i].sets > 1 ? `${workout.blocks[i].sets} × ` : ''}${workout.blocks[i].repsPerSet} reps` : ''}</div>
-            </div>
-            <button
-              type="button"
-              aria-pressed={!!b.intensityScale}
-              onClick={() => setBlocks(blocks.map((x, j) => (j === i ? { ...x, intensityScale: x.intensityScale ? undefined : 0.6 } : x)))}
-              className={cx('h-8 px-3 rounded-full text-xs border', b.intensityScale ? 'border-accent/50 bg-surface-2 text-ink' : 'border-line text-ink-3')}
-            >
-              Gentle
-            </button>
-            <IconButton label={`Remove ${EXERCISE_BY_ID[b.exercise].name}`} onClick={() => setBlocks(blocks.filter((_, j) => j !== i))} className="size-9">
-              <Icon name="close" size={18} />
-            </IconButton>
-          </Card>
-        ))}
+        {blocks.map((b, i) => {
+          const compiled = workout.blocks[i]
+          const customReps = typeof b.reps === 'number' ? b.reps : undefined
+          const customSets = typeof b.sets === 'number' ? b.sets : undefined
+          const updateBlock = (patch: Partial<ProgramBlock>) => setBlocks(blocks.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+          return (
+            <Card key={i} className="p-3">
+              <div className="flex items-center gap-2">
+                <div className="flex flex-col">
+                  <IconButton label="Move up" className="size-7" onClick={() => move(i, -1)} disabled={i === 0}>
+                    <Icon name="chevronLeft" size={16} className="rotate-90" />
+                  </IconButton>
+                  <IconButton label="Move down" className="size-7" onClick={() => move(i, 1)} disabled={i === blocks.length - 1}>
+                    <Icon name="chevronRight" size={16} className="rotate-90" />
+                  </IconButton>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium">{EXERCISE_BY_ID[b.exercise].name}</div>
+                  <div className="text-xs text-ink-3">
+                    {compiled ? `${compiled.sets > 1 ? `${compiled.sets} × ` : ''}${compiled.repsPerSet} reps` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={!!b.intensityScale}
+                  onClick={() => updateBlock({ intensityScale: b.intensityScale ? undefined : 0.6 })}
+                  className={cx('h-8 px-3 rounded-full text-xs border', b.intensityScale ? 'border-accent/50 bg-surface-2 text-ink' : 'border-line text-ink-3')}
+                >
+                  Gentle
+                </button>
+                <IconButton label={`Remove ${EXERCISE_BY_ID[b.exercise].name}`} onClick={() => setBlocks(blocks.filter((_, j) => j !== i))} className="size-9">
+                  <Icon name="close" size={18} />
+                </IconButton>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 mt-2 pt-2 border-t border-line/60 text-xs text-ink-3">
+                <div className="flex items-center gap-1.5">
+                  <span>Sets:</span>
+                  <button
+                    type="button"
+                    aria-label={`Decrease sets for ${EXERCISE_BY_ID[b.exercise].name}`}
+                    onClick={() => updateBlock({ sets: Math.max(1, (customSets ?? compiled?.sets ?? 1) - 1) })}
+                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                  >
+                    -
+                  </button>
+                  <span className="tabular text-ink w-5 text-center">{customSets ?? compiled?.sets ?? 1}</span>
+                  <button
+                    type="button"
+                    aria-label={`Increase sets for ${EXERCISE_BY_ID[b.exercise].name}`}
+                    onClick={() => updateBlock({ sets: Math.min(3, (customSets ?? compiled?.sets ?? 1) + 1) })}
+                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                  >
+                    +
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span>Reps:</span>
+                  <button
+                    type="button"
+                    aria-label={`Decrease reps for ${EXERCISE_BY_ID[b.exercise].name}`}
+                    onClick={() => updateBlock({ reps: Math.max(1, (customReps ?? compiled?.repsPerSet ?? 1) - 1) })}
+                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                  >
+                    -
+                  </button>
+                  <span className="tabular text-ink w-5 text-center">{customReps ?? compiled?.repsPerSet ?? 1}</span>
+                  <button
+                    type="button"
+                    aria-label={`Increase reps for ${EXERCISE_BY_ID[b.exercise].name}`}
+                    onClick={() => updateBlock({ reps: Math.min(20, (customReps ?? compiled?.repsPerSet ?? 1) + 1) })}
+                    className="size-6 rounded-md border border-line grid place-items-center text-ink-2 hover:bg-surface-2"
+                  >
+                    +
+                  </button>
+                </div>
+                {(customReps != null || customSets != null) && (
+                  <button type="button" onClick={() => updateBlock({ reps: undefined, sets: undefined })} className="text-accent ml-auto">
+                    Auto
+                  </button>
+                )}
+              </div>
+            </Card>
+          )
+        })}
       </div>
       {adding ? (
         <Card className="mt-2 p-2 grid gap-1">

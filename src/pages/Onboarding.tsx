@@ -1,17 +1,22 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { coach } from '@/audio/coach'
 import { BaselineTest, type BaselineResult } from '@/components/BaselineTest'
 import { AccountBadge } from '@/components/AccountBadge'
 import { Disclaimer } from '@/components/Disclaimer'
 import { Button, Icon, IconButton, Toggle } from '@/components/ui'
 import { completeOnboarding, updateSettings } from '@/data/actions'
 import { useAuth } from '@/data/auth'
-import { useAppState, useSettings } from '@/data/store'
+import { store, useAppState, useSettings } from '@/data/store'
 import { PROGRAM_BY_ID } from '@/domain/programs'
-import type { ProgramId } from '@/domain/types'
+import type { CompiledWorkout, ProgramId, Step } from '@/domain/types'
 import { cx } from '@/lib/cx'
 import { platform } from '@/platform'
+import { playStepCues } from '@/player/cues'
+import { instructionFor } from '@/player/instructions'
+import { Orb } from '@/player/Orb'
+import { usePlayer } from '@/player/usePlayer'
 
 const LESSONS = [
   {
@@ -63,10 +68,15 @@ export default function OnboardingPage() {
   const [goal, setGoal] = useState<ProgramId>('beginner')
   const [baseline, setBaseline] = useState<BaselineResult | undefined>()
   const [pushState, setPushState] = useState<'idle' | 'on' | 'denied'>('idle')
+  const [previewing, setPreviewing] = useState(false)
 
   const idx = ORDER.indexOf(step)
   const next = () => setStep(ORDER[Math.min(ORDER.length - 1, idx + 1)])
-  const back = () => (step === 'learn' && lesson > 0 ? setLesson(lesson - 1) : setStep(ORDER[Math.max(0, idx - 1)]))
+  const back = () => {
+    if (previewing) return setPreviewing(false)
+    if (step === 'learn' && lesson > 0) setLesson(lesson - 1)
+    else setStep(ORDER[Math.max(0, idx - 1)])
+  }
 
   const finish = () => {
     completeOnboarding({ programId: goal, baseline })
@@ -136,18 +146,29 @@ export default function OnboardingPage() {
           )}
 
           {step === 'learn' && (
-            <>
-              <div className="flex-1 flex flex-col justify-center">
-                <p className="text-xs uppercase tracking-[0.18em] text-ink-3">
-                  The basics · {lesson + 1} of {LESSONS.length}
-                </p>
-                <h2 className="font-display text-[2.2rem] leading-tight mt-3">{LESSONS[lesson].title}</h2>
-                <p className="text-ink-2 mt-4 text-lg leading-relaxed">{LESSONS[lesson].body}</p>
-              </div>
-              <Button size="lg" className="mt-6" onClick={() => (lesson < LESSONS.length - 1 ? setLesson(lesson + 1) : next())}>
-                {lesson < LESSONS.length - 1 ? 'Next' : 'Got it'}
-              </Button>
-            </>
+            previewing ? (
+              <OrbPreview onDone={() => setPreviewing(false)} />
+            ) : (
+              <>
+                <div className="flex-1 flex flex-col justify-center">
+                  <p className="text-xs uppercase tracking-[0.18em] text-ink-3">
+                    The basics · {lesson + 1} of {LESSONS.length}
+                  </p>
+                  <h2 className="font-display text-[2.2rem] leading-tight mt-3">{LESSONS[lesson].title}</h2>
+                  <p className="text-ink-2 mt-4 text-lg leading-relaxed">{LESSONS[lesson].body}</p>
+                </div>
+                <div className="grid gap-2.5 mt-6">
+                  {lesson === LESSONS.length - 1 && (
+                    <Button size="lg" variant="secondary" onClick={() => setPreviewing(true)}>
+                      <Icon name="play" size={18} /> Try a 10-second preview
+                    </Button>
+                  )}
+                  <Button size="lg" onClick={() => (lesson < LESSONS.length - 1 ? setLesson(lesson + 1) : next())}>
+                    {lesson < LESSONS.length - 1 ? 'Next' : 'Got it'}
+                  </Button>
+                </div>
+              </>
+            )
           )}
 
           {step === 'safety' && (
@@ -225,7 +246,7 @@ export default function OnboardingPage() {
             <>
               <div className="flex-1 pt-6">
                 <h2 className="font-display text-[2.2rem] leading-tight">Gentle reminders</h2>
-                <p className="text-ink-2 mt-2">Short sessions, twice a day, work best. Pick the times that suit you.</p>
+                <p className="text-ink-2 mt-2">Short sessions, 2–3 times a day, work best. Pick the times that suit you.</p>
                 <div className="mt-6 rounded-2xl border border-line bg-surface px-4 divide-y divide-line">
                   {settings.reminders.map((r) => (
                     <Toggle
@@ -254,8 +275,9 @@ export default function OnboardingPage() {
                   </Button>
                 ) : null}
                 <p className="text-xs text-ink-3 mt-3">
-                  {platform.notifications.limitation ?? 'Push reminders sync once you sign in.'} You'll also see a reminder banner in the app, and you can add
-                  reminders to your calendar in Settings.
+                  {platform.notifications.limitation ??
+                    (user ? 'Push reminders are synced to your account.' : 'You can allow notifications now; sign in later or in Settings to schedule server push reminders.')}{' '}
+                  You'll also see a reminder banner in the app, and you can add reminders to your calendar in Settings.
                 </p>
                 <div className="mt-4 rounded-2xl border border-line bg-surface px-4">
                   <Toggle
@@ -273,6 +295,55 @@ export default function OnboardingPage() {
           )}
         </motion.div>
       </AnimatePresence>
+    </div>
+  )
+}
+
+const PREVIEW_WORKOUT: CompiledWorkout = {
+  blocks: [{ index: 0, exerciseId: 'slow-holds', name: 'Preview', sets: 1, repsPerSet: 1, holdSeconds: 3, steps: [], seconds: 10 }],
+  steps: [
+    { kind: 'contract', seconds: 1.5, from: 0, to: 1, label: 'Squeeze', sub: 'Preview', breath: 'out', cue: 'squeeze', blockIndex: 0, exerciseId: 'slow-holds', setIndex: 0, repIndex: 0, repEnd: false, tension: true },
+    { kind: 'hold', seconds: 3, from: 1, to: 1, label: 'Hold', sub: 'Preview', breath: 'natural', cue: 'hold', blockIndex: 0, exerciseId: 'slow-holds', setIndex: 0, repIndex: 0, repEnd: false, tension: true },
+    { kind: 'release', seconds: 3, from: 1, to: 0, label: 'Release', sub: 'Preview', breath: 'in', cue: 'release', blockIndex: 0, exerciseId: 'slow-holds', setIndex: 0, repIndex: 0, repEnd: true, tension: false },
+    { kind: 'release', seconds: 2.5, from: 0, to: -0.6, label: 'Drop', sub: 'Preview', breath: 'in', cue: 'release', blockIndex: 0, exerciseId: 'reverse-kegel', setIndex: 0, repIndex: 0, repEnd: false, tension: false },
+  ],
+  totalSeconds: 10,
+  tensionSeconds: 4.5,
+  contractions: 1,
+}
+
+function OrbPreview({ onDone }: { onDone: () => void }) {
+  const reduced = useReducedMotion() ?? false
+  const onEnter = useCallback((step: Step, i: number) => {
+    playStepCues(step, store.get().settings, i === 0, 'Quick preview')
+  }, [])
+  const player = usePlayer(PREVIEW_WORKOUT, onEnter, onDone)
+
+  useEffect(() => {
+    coach.unlock()
+    player.start()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const step = player.step
+  const ins = step ? instructionFor(step, 'Preview', false) : null
+
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center text-center py-4">
+      <Orb intensity={player.intensity} stepProgress={player.stepProgress} step={step} reduced={reduced}>
+        <span className="font-display text-4xl tabular text-white/95 drop-shadow">{player.secondsLeft}</span>
+      </Orb>
+      <div className="mt-6 min-h-20">
+        {ins && (
+          <>
+            <div className="font-display text-3xl">{ins.label}</div>
+            <p className="text-ink-2 text-sm mt-2">{ins.cue}</p>
+          </>
+        )}
+      </div>
+      <Button variant="secondary" className="mt-6" onClick={onDone}>
+        Back to basics
+      </Button>
     </div>
   )
 }

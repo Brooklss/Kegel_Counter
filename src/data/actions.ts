@@ -1,8 +1,9 @@
 import { TRAINING } from '@/config/training'
 import { newlyEarned } from '@/domain/achievements'
 import { applyRating, maxLevel, newProgramState, planSession, startingLevel, type RatingOutcome } from '@/domain/engine'
+import { EXERCISE_BY_ID } from '@/domain/exercises'
 import { ensureRelaxation, PROGRAMS, PROGRAM_BY_ID } from '@/domain/programs'
-import type { BaselineTest, ProgramDef, ProgramId, Rating, SessionLog } from '@/domain/types'
+import type { BaselineTest, ProgramDef, ProgramId, Rating, SessionLog, SetLog } from '@/domain/types'
 import { store, uid, type AppState, type Settings } from './store'
 
 const nowIso = () => new Date().toISOString()
@@ -18,7 +19,7 @@ export function getProgram(id: ProgramId, s: AppState = store.get()): ProgramDef
 }
 
 export function currentPlan(s: AppState = store.get(), now = new Date()) {
-  return planSession(getProgram(s.program.programId, s), s.program, now)
+  return planSession(getProgram(s.program.programId, s), s.program, now, s.sessions)
 }
 
 export function switchProgram(programId: ProgramId, level = 0) {
@@ -37,8 +38,13 @@ export function setLevel(level: number) {
 }
 
 export function saveCustomProgram(p: ProgramDef) {
-  const program = ensureRelaxation({ ...p, custom: true })
-  store.set((s) => ({ ...s, customPrograms: [...s.customPrograms.filter((x) => x.id !== program.id), program] }))
+  const at = nowIso()
+  const program = ensureRelaxation({ ...p, custom: true, updatedAt: at })
+  store.set((s) => ({
+    ...s,
+    customPrograms: [...s.customPrograms.filter((x) => x.id !== program.id), program],
+    deletedProgramIds: (s.deletedProgramIds ?? []).filter((x) => x !== program.id),
+  }))
   return program
 }
 
@@ -46,6 +52,7 @@ export function deleteCustomProgram(id: string) {
   store.set((s) => ({
     ...s,
     customPrograms: s.customPrograms.filter((p) => p.id !== id),
+    deletedProgramIds: [...new Set([...(s.deletedProgramIds ?? []), id])],
     program: s.program.programId === id ? newProgramState('beginner', nowIso(), 0, s.program.discomfortAt) : s.program,
   }))
 }
@@ -83,7 +90,11 @@ export function updateSettings(patch: Partial<Settings>) {
 // ── Sessions ───────────────────────────────────────────────────────────────
 
 export function saveSession(log: SessionLog): string[] {
-  store.set((s) => ({ ...s, sessions: [...s.sessions.filter((x) => x.id !== log.id), log] }))
+  store.set((s) => ({
+    ...s,
+    sessions: [...s.sessions.filter((x) => x.id !== log.id), log],
+    deletedSessionIds: (s.deletedSessionIds ?? []).filter((x) => x !== log.id),
+  }))
   return checkAchievements()
 }
 
@@ -107,6 +118,7 @@ export function rateSession(sessionId: string, rating: Rating, discomfort: boole
     completed: session?.completed ?? true,
     at,
     adaptive: s.settings.autoProgress && sameProgram,
+    sessions: s.sessions,
   })
   let switchedTo: ProgramDef | undefined
   store.set((st) => {
@@ -125,8 +137,82 @@ export function rateSession(sessionId: string, rating: Rating, discomfort: boole
   return { outcome, switchedTo, newAchievements: checkAchievements() }
 }
 
+export function updateSession(id: string, patch: { rating?: Rating; discomfort?: boolean; notes?: string }) {
+  store.set((s) => ({
+    ...s,
+    sessions: s.sessions.map((x) =>
+      x.id === id
+        ? {
+            ...x,
+            rating: patch.rating ?? x.rating,
+            discomfort: patch.discomfort ?? x.discomfort,
+            notes: patch.notes !== undefined ? patch.notes.trim() || undefined : x.notes,
+            updatedAt: nowIso(),
+          }
+        : x,
+    ),
+  }))
+}
+
+export function logManualSession(opts: { rating: Rating; discomfort: boolean; notes?: string; at?: string }): { id: string; rate: RateResult } {
+  const s = store.get()
+  const plan = currentPlan(s)
+  const endedAt = opts.at ?? nowIso()
+  const durationSeconds = Math.round(plan.workout.totalSeconds)
+  const startedAt = new Date(new Date(endedAt).getTime() - durationSeconds * 1000).toISOString()
+  let flicks = 0
+  let longestHoldSeconds = 0
+  const sets: SetLog[] = []
+  for (const b of plan.workout.blocks) {
+    longestHoldSeconds = Math.max(longestHoldSeconds, b.holdSeconds)
+    const isFlick = EXERCISE_BY_ID[b.exerciseId].counts === 'flick'
+    for (let setIndex = 0; setIndex < b.sets; setIndex++) {
+      if (isFlick) flicks += b.repsPerSet
+      const setSteps = b.steps.filter((st) => st.setIndex === setIndex && st.tension)
+      const tensionSeconds = Math.round(setSteps.reduce((a, st) => a + st.seconds, 0) * 10) / 10
+      sets.push({
+        blockIndex: b.index,
+        exerciseId: b.exerciseId,
+        setIndex,
+        targetReps: b.repsPerSet,
+        completedReps: b.repsPerSet,
+        targetHoldSeconds: b.holdSeconds,
+        tensionSeconds,
+      })
+    }
+  }
+  const id = uid()
+  saveSession({
+    id,
+    kind: 'workout',
+    manual: true,
+    startedAt,
+    endedAt,
+    programId: plan.program.id,
+    programName: plan.program.name,
+    level: plan.level,
+    deload: plan.deload,
+    completed: true,
+    discomfort: opts.discomfort,
+    notes: opts.notes?.trim() || undefined,
+    durationSeconds,
+    tensionSeconds: plan.workout.tensionSeconds,
+    longestHoldSeconds,
+    flicks,
+    contractions: plan.workout.contractions,
+    sets,
+    updatedAt: endedAt,
+  })
+  const rate = rateSession(id, opts.rating, opts.discomfort, opts.notes?.trim() || undefined)
+  return { id, rate }
+}
+
 export function deleteSession(id: string) {
-  store.set((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== id) }))
+  store.set((s) => ({
+    ...s,
+    sessions: s.sessions.filter((x) => x.id !== id),
+    deletedSessionIds: [...new Set([...(s.deletedSessionIds ?? []), id])],
+  }))
 }
 
 export function dismissSafetyNotice() {
@@ -139,14 +225,19 @@ export function safetyNoticeActive(s: AppState = store.get()): boolean {
 
 // ── Baseline, rhythm ──────────────────────────────────────────────
 
-export function addBaseline(test: Omit<BaselineTest, 'id' | 'takenAt' | 'updatedAt'>, applyToLevel: boolean): BaselineTest {
+export function addBaseline(test: Omit<BaselineTest, 'id' | 'takenAt' | 'updatedAt'>, applyMode: boolean | 'up' | 'match' = true): BaselineTest {
   const at = nowIso()
   const entry: BaselineTest = { id: uid(), takenAt: at, updatedAt: at, ...test }
+  const mode = applyMode === true ? 'up' : applyMode === false ? 'none' : applyMode
   store.set((s) => {
     let program = s.program
-    if (applyToLevel) {
+    if (mode !== 'none') {
       const L = startingLevel(getProgram(s.program.programId, s), test)
-      if (L > program.level) program = { ...program, level: L, goodStreak: 0, lastChange: { at, kind: 'up' } }
+      if (mode === 'match' && L !== program.level) {
+        program = { ...program, level: L, goodStreak: 0, lastChange: { at, kind: L > program.level ? 'up' : 'down' } }
+      } else if (mode === 'up' && L > program.level) {
+        program = { ...program, level: L, goodStreak: 0, lastChange: { at, kind: 'up' } }
+      }
     }
     return { ...s, baselines: [...s.baselines, entry], program }
   })

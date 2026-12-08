@@ -141,7 +141,7 @@ export default function PhysioReportPage() {
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-ink-3 mt-2">Avg effort is the mean post-session rating: 1 easy, 2 solid, 3 hard, 4 fatigued. Completed = sessions where every prescribed rep was done.</p>
+          <p className="text-xs text-ink-3 mt-2">Avg effort is the mean post-session rating: 1 easy, 2 normal, 3 hard, 4 too hard/fatigued. Completed = sessions where every prescribed rep was done.</p>
         </section>
 
         <section className="mt-8">
