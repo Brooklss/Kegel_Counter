@@ -132,7 +132,7 @@ describe('rating rules', () => {
     expect(r.outcome.change).toBe('repeat')
   })
 
-  it('does not change level when adaptive progression is off (free tier)', () => {
+  it('does not change level when automatic progression is off', () => {
     const s = fresh()
     let r = applyRating(beginner, s, { rating: 'easy', discomfort: false, at: day(1), adaptive: false })
     r = applyRating(beginner, r.state, { rating: 'easy', discomfort: false, at: day(2), adaptive: false })

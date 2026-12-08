@@ -228,3 +228,15 @@ input[type="range"].range::-moz-range-thumb {
     color: #111 !important;
   }
 }
+
+/* ───────────────────────── Player orb ───────────────────────── */
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(0.96); }
+  50% { transform: scale(1.04); }
+}
+@keyframes orb-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+.orb-breathe { animation: orb-breathe 4s ease-in-out infinite; }
+.orb-pulse { animation: orb-pulse 1.2s ease-in-out infinite; }

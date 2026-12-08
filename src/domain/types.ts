@@ -120,7 +120,6 @@ export interface ProgramDef {
   /** Order in which variables are progressed (the engine rotates through it). */
   progression: ProgressionVar[]
   blocks: ProgramBlock[]
-  pro?: boolean
   custom?: boolean
 }
 

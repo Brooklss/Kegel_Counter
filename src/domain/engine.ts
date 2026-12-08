@@ -154,7 +154,7 @@ export interface RatingInput {
   discomfort: boolean
   /** ISO time of the session. */
   at: string
-  /** Pro: adaptive progression. When false, the level never changes automatically. Safety rules still apply. */
+  /** Automatic progression. When false, the level never changes automatically. Safety rules still apply. */
   adaptive: boolean
 }
 

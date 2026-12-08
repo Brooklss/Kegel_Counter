@@ -1,0 +1,232 @@
+import { TRAINING } from '@/config/training'
+import { newlyEarned } from '@/domain/achievements'
+import { applyRating, maxLevel, newProgramState, planSession, startingLevel, type RatingOutcome } from '@/domain/engine'
+import { ensureRelaxation, PROGRAMS, PROGRAM_BY_ID } from '@/domain/programs'
+import { dayKey } from '@/domain/stats'
+import type { BaselineTest, ProgramDef, ProgramId, Rating, SessionLog, SymptomLog } from '@/domain/types'
+import { store, uid, type AppState, type Settings } from './store'
+
+const nowIso = () => new Date().toISOString()
+
+// ── Programs ───────────────────────────────────────────────────────────────
+
+export function allPrograms(s: AppState = store.get()): ProgramDef[] {
+  return [...PROGRAMS, ...s.customPrograms]
+}
+
+export function getProgram(id: ProgramId, s: AppState = store.get()): ProgramDef {
+  return PROGRAM_BY_ID[id] ?? s.customPrograms.find((p) => p.id === id) ?? PROGRAM_BY_ID.beginner
+}
+
+export function currentPlan(s: AppState = store.get(), now = new Date()) {
+  return planSession(getProgram(s.program.programId, s), s.program, now)
+}
+
+export function switchProgram(programId: ProgramId, level = 0) {
+  store.set((s) => ({
+    ...s,
+    program: { ...newProgramState(programId, nowIso(), level, s.program.discomfortAt), lastChange: { at: nowIso(), kind: 'switch' } },
+  }))
+}
+
+/** Manual level control (when automatic progression is off, or to override the engine). */
+export function setLevel(level: number) {
+  store.set((s) => {
+    const top = maxLevel(getProgram(s.program.programId, s))
+    return { ...s, program: { ...s.program, level: Math.max(0, Math.min(top, level)), goodStreak: 0 } }
+  })
+}
+
+export function saveCustomProgram(p: ProgramDef) {
+  const program = ensureRelaxation({ ...p, custom: true })
+  store.set((s) => ({ ...s, customPrograms: [...s.customPrograms.filter((x) => x.id !== program.id), program] }))
+  return program
+}
+
+export function deleteCustomProgram(id: string) {
+  store.set((s) => ({
+    ...s,
+    customPrograms: s.customPrograms.filter((p) => p.id !== id),
+    program: s.program.programId === id ? newProgramState('beginner', nowIso(), 0, s.program.discomfortAt) : s.program,
+  }))
+}
+
+// ── Onboarding & settings ──────────────────────────────────────────────────
+
+export function completeOnboarding(opts: { programId: ProgramId; baseline?: { longestHoldSeconds: number; flicksIn10s: number } }) {
+  const at = nowIso()
+  store.set((s) => {
+    let baselines = s.baselines
+    let level = 0
+    if (opts.baseline) {
+      baselines = [...baselines, { id: uid(), takenAt: at, ...opts.baseline, updatedAt: at }]
+      level = startingLevel(getProgram(opts.programId, s), opts.baseline)
+    }
+    return {
+      ...s,
+      onboarded: true,
+      disclaimerAcceptedAt: s.disclaimerAcceptedAt ?? at,
+      baselines,
+      program: newProgramState(opts.programId, at, level),
+    }
+  })
+  checkAchievements()
+}
+
+export function acceptDisclaimer() {
+  store.set((s) => ({ ...s, disclaimerAcceptedAt: nowIso() }))
+}
+
+export function updateSettings(patch: Partial<Settings>) {
+  store.set((s) => ({ ...s, settings: { ...s.settings, ...patch }, settingsUpdatedAt: nowIso() }))
+}
+
+// ── Sessions ───────────────────────────────────────────────────────────────
+
+export function saveSession(log: SessionLog): string[] {
+  store.set((s) => ({ ...s, sessions: [...s.sessions.filter((x) => x.id !== log.id), log] }))
+  return checkAchievements()
+}
+
+export interface RateResult {
+  outcome: RatingOutcome
+  switchedTo?: ProgramDef
+  newAchievements: string[]
+}
+
+/** Apply the post-session rating to the engine and the session log. */
+export function rateSession(sessionId: string, rating: Rating, discomfort: boolean, notes?: string): RateResult {
+  const s = store.get()
+  const session = s.sessions.find((x) => x.id === sessionId)
+  const program = getProgram(s.program.programId, s)
+  const at = session?.startedAt ?? nowIso()
+  // Rhythm-only or foreign-program sessions do not move the engine.
+  const sameProgram = !session || session.programId === s.program.programId
+  const { state: nextProgram, outcome } = applyRating(program, s.program, {
+    rating,
+    discomfort,
+    at,
+    adaptive: s.settings.autoProgress && sameProgram,
+  })
+  let switchedTo: ProgramDef | undefined
+  store.set((st) => {
+    let programState = nextProgram
+    if (outcome.switchTo) {
+      switchedTo = getProgram(outcome.switchTo, st)
+      programState = { ...newProgramState(outcome.switchTo, nowIso(), 0, nextProgram.discomfortAt), lastChange: { at: nowIso(), kind: 'switch' } }
+    }
+    return {
+      ...st,
+      program: programState,
+      sessions: st.sessions.map((x) => (x.id === sessionId ? { ...x, rating, discomfort, notes: notes || undefined, updatedAt: nowIso() } : x)),
+      safetyNoticeAt: outcome.suggestPhysio ? nowIso() : st.safetyNoticeAt,
+    }
+  })
+  return { outcome, switchedTo, newAchievements: checkAchievements() }
+}
+
+export function deleteSession(id: string) {
+  store.set((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== id) }))
+}
+
+export function dismissSafetyNotice() {
+  store.set((s) => ({ ...s, safetyDismissedAt: nowIso() }))
+}
+
+export function safetyNoticeActive(s: AppState = store.get()): boolean {
+  return !!s.safetyNoticeAt && (!s.safetyDismissedAt || s.safetyDismissedAt < s.safetyNoticeAt)
+}
+
+// ── Baseline, journal, rhythm ──────────────────────────────────────────────
+
+export function addBaseline(test: Omit<BaselineTest, 'id' | 'takenAt' | 'updatedAt'>, applyToLevel: boolean): BaselineTest {
+  const at = nowIso()
+  const entry: BaselineTest = { id: uid(), takenAt: at, updatedAt: at, ...test }
+  store.set((s) => {
+    let program = s.program
+    if (applyToLevel) {
+      const L = startingLevel(getProgram(s.program.programId, s), test)
+      if (L > program.level) program = { ...program, level: L, goodStreak: 0, lastChange: { at, kind: 'up' } }
+    }
+    return { ...s, baselines: [...s.baselines, entry], program }
+  })
+  checkAchievements()
+  return entry
+}
+
+export function saveSymptoms(entry: Omit<SymptomLog, 'id' | 'updatedAt'>) {
+  store.set((s) => {
+    const existing = s.symptoms.find((x) => x.date === entry.date)
+    const log: SymptomLog = { id: existing?.id ?? uid(), ...entry, updatedAt: nowIso() }
+    return { ...s, symptoms: [...s.symptoms.filter((x) => x.date !== entry.date), log].sort((a, b) => a.date.localeCompare(b.date)) }
+  })
+  checkAchievements()
+}
+
+export function todaysSymptoms(s: AppState = store.get()): SymptomLog | undefined {
+  return s.symptoms.find((x) => x.date === dayKey(new Date()))
+}
+
+export function recordRhythm(score: number, durationSeconds: number, tensionSeconds: number): string[] {
+  const at = nowIso()
+  store.set((s) => ({
+    ...s,
+    rhythmBest: Math.max(s.rhythmBest, score),
+    sessions: [
+      ...s.sessions,
+      {
+        id: uid(),
+        kind: 'rhythm',
+        startedAt: new Date(Date.now() - durationSeconds * 1000).toISOString(),
+        endedAt: at,
+        programId: 'rhythm',
+        programName: 'Rhythm',
+        level: 0,
+        deload: false,
+        completed: true,
+        discomfort: false,
+        durationSeconds,
+        tensionSeconds,
+        longestHoldSeconds: 0,
+        flicks: 0,
+        contractions: 0,
+        sets: [],
+        score,
+        updatedAt: at,
+      },
+    ],
+  }))
+  return checkAchievements()
+}
+
+// ── Achievements ───────────────────────────────────────────────────────────
+
+export function checkAchievements(): string[] {
+  const s = store.get()
+  const fresh = newlyEarned({ sessions: s.sessions, baselines: s.baselines, symptoms: s.symptoms, rhythmBest: s.rhythmBest }, s.achievements)
+  if (fresh.length) {
+    const at = nowIso()
+    store.set((st) => ({ ...st, achievements: { ...st.achievements, ...Object.fromEntries(fresh.map((id) => [id, at])) } }))
+  }
+  return fresh
+}
+
+// ── Data export / import ───────────────────────────────────────────────────
+
+export function exportJson(): string {
+  const { userId: _u, lastSyncAt: _l, dirtyAt: _d, ...rest } = store.get()
+  return JSON.stringify({ app: 'floor', exportedAt: nowIso(), ...rest }, null, 2)
+}
+
+export function importJson(text: string) {
+  const data = JSON.parse(text) as Partial<AppState> & { app?: string }
+  if (data.app !== 'floor' || data.version !== 1) throw new Error('This file is not a Floor export.')
+  store.set((s) => ({
+    ...s,
+    ...data,
+    settings: { ...s.settings, ...data.settings },
+    userId: s.userId,
+  }))
+}
+
+export { TRAINING }

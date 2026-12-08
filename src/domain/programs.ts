@@ -19,7 +19,6 @@ export const PROGRAMS: ProgramDef[] = [
     name: 'Strength',
     tagline: 'Build on the basics',
     description: 'Longer holds, elevator control and the Knack for everyday confidence.',
-    pro: true,
     base: { holdSeconds: 5, restRatio: 1.5, reps: 8, sets: 2, flicks: 8, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 8, relaxReps: 5 },
     progression: ['holdSeconds', 'reps', 'flicks', 'elevatorLevels', 'restRatio', 'sets', 'sessionsPerDay'],
     blocks: [
@@ -36,7 +35,6 @@ export const PROGRAMS: ProgramDef[] = [
     name: 'Performance',
     tagline: 'For strong, consistent trainers',
     description: 'Pyramids, pulses and an endurance ladder, with enough relaxation to stay balanced.',
-    pro: true,
     base: { holdSeconds: 7, restRatio: 1.25, reps: 8, sets: 2, flicks: 10, elevatorLevels: 4, sessionsPerDay: 2, ladderSeconds: 10, relaxReps: 5 },
     progression: ['holdSeconds', 'ladderSeconds', 'flicks', 'reps', 'elevatorLevels', 'restRatio', 'sessionsPerDay'],
     blocks: [
