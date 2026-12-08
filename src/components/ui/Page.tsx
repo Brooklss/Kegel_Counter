@@ -6,7 +6,15 @@ import { cx } from '@/lib/cx'
 import { AccountBadge } from '../AccountBadge'
 
 /** Animated page wrapper with consistent mobile-first padding. */
-export function Page({ children, className, wide }: { children: React.ReactNode; className?: string; wide?: boolean }) {
+const WIDTH = {
+  /** Forms and reading: settings, reports, the routine builder. */
+  narrow: 'max-w-xl lg:max-w-2xl',
+  normal: 'max-w-xl lg:max-w-5xl',
+  /** Dashboards with charts. */
+  wide: 'max-w-3xl lg:max-w-6xl',
+}
+
+export function Page({ children, className, size = 'normal' }: { children: React.ReactNode; className?: string; size?: keyof typeof WIDTH }) {
   const reduce = useReducedMotion()
   return (
     <motion.main
@@ -14,7 +22,7 @@ export function Page({ children, className, wide }: { children: React.ReactNode;
       animate={{ opacity: 1, y: 0 }}
       exit={reduce ? undefined : { opacity: 0, y: -6 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className={cx('mx-auto w-full px-5 pt-safe pb-32', wide ? 'max-w-3xl' : 'max-w-xl', className)}
+      className={cx('mx-auto w-full px-5 sm:px-8 pt-safe pb-32 lg:pb-16 lg:pt-4', WIDTH[size], className)}
     >
       {children}
     </motion.main>

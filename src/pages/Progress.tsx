@@ -114,7 +114,7 @@ export default function ProgressPage() {
   const periodLabel = view === 'week' ? 'vs last week' : view === 'month' ? 'vs last month' : 'vs previous year'
 
   return (
-    <Page wide>
+    <Page size="wide">
       <PageHeader
         title="Progress"
         subtitle={`${all.length} session${all.length === 1 ? '' : 's'} logged · level ${plan.level + 1}`}

@@ -11,7 +11,7 @@ export default function AchievementsPage() {
   return (
     <Page>
       <PageHeader back title="Milestones" subtitle={`${earned} of ${ACHIEVEMENTS.length} reached`} />
-      <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {ACHIEVEMENTS.map((a, i) => {
           const at = achievements[a.id]
           return (

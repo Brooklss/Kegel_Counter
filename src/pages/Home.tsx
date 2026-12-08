@@ -82,8 +82,9 @@ export default function HomePage() {
         </motion.div>
       )}
 
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-4 lg:items-start">
       {/* Today's session */}
-      <Card tone="accent" className="relative overflow-hidden p-6">
+      <Card tone="accent" className="relative overflow-hidden p-6 lg:p-8">
         <div className="absolute -right-16 -top-16 size-56 rounded-full bg-accent-gradient opacity-30 blur-2xl" aria-hidden="true" />
         <div className="relative">
           <div className="flex flex-wrap gap-2">
@@ -110,8 +111,9 @@ export default function HomePage() {
         </div>
       </Card>
 
+      <div>
       {/* Streak + week */}
-      <div className="grid grid-cols-2 gap-3 mt-3">
+      <div className="grid grid-cols-2 gap-3 mt-3 lg:mt-0">
         <Card>
           <div className="flex items-center gap-2 text-ink-3 text-xs">
             <Icon name="flame" size={16} /> Streak
@@ -153,9 +155,11 @@ export default function HomePage() {
           </p>
         </Card>
       )}
+      </div>
+      </div>
 
       <SectionTitle>Explore</SectionTitle>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {showRetest && <QuickLink to="/baseline" icon="target" title="Re-test" body="4 weeks since your last baseline" highlight />}
         <QuickLink to="/rhythm" icon="waves" title="Rhythm" body="Follow the line, test your timing" />
         <QuickLink to="/reports" icon="file" title="Reports" body="Weekly and monthly summaries" />

@@ -260,7 +260,7 @@ export default function OnboardingPage() {
                 <div className="mt-4 rounded-2xl border border-line bg-surface px-4">
                   <Toggle
                     label="Discreet mode"
-                    description="No words during workouts, and a neutral app name and icon."
+                    description="Neutral words during workouts, and a neutral app name and icon."
                     checked={settings.discreet}
                     onChange={(v) => updateSettings({ discreet: v })}
                   />

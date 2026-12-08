@@ -50,7 +50,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <Page>
+    <Page size="narrow">
       <PageHeader title="Settings" />
 
       {/* Account */}
@@ -122,7 +122,7 @@ export default function SettingsPage() {
         <div className="mt-2 divide-y divide-line">
           <Toggle
             label="Discreet mode"
-            description="No words during workouts. The app is called “Daily” with a plain icon (re-add to Home Screen to update the icon)."
+            description="Neutral words during workouts (Tighten, Hold, Relax). The app is called “Daily” with a plain icon (re-add to Home Screen to update the icon)."
             checked={s.discreet}
             onChange={(v) => updateSettings({ discreet: v })}
           />

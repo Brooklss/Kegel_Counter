@@ -72,7 +72,7 @@ export default function ProgramsPage() {
       >
         All programs
       </SectionTitle>
-      <div className="grid gap-2.5">
+      <div className="grid gap-2.5 lg:grid-cols-2">
         {allPrograms(state).map((p) => {
           const active = p.id === state.program.programId
           const mins = Math.round(compileWorkout(p, p.base).totalSeconds / 60)
@@ -104,7 +104,7 @@ export default function ProgramsPage() {
       </div>
 
       <SectionTitle>Exercise library</SectionTitle>
-      <div className="grid gap-2">
+      <div className="grid gap-2 lg:grid-cols-2 lg:items-start">
         {EXERCISES.map((e) => (
           <Card key={e.id} className="p-0 overflow-hidden">
             <button

@@ -6,7 +6,7 @@ import { useAppState } from '@/data/store'
 import { startAutoSync } from '@/data/sync'
 import { RestoringAccount } from './RestoringAccount'
 import HomePage from '@/pages/Home'
-import { BottomNav } from './BottomNav'
+import { BottomNav, SideNav } from './BottomNav'
 import { useAppearance } from './effects'
 import { UpdateBanner } from './UpdateBanner'
 
@@ -43,6 +43,8 @@ function Shell() {
   return (
     <>
       <UpdateBanner />
+      {!fullscreen && <SideNav />}
+      <div className={fullscreen ? undefined : 'lg:pl-60'}>
       <Suspense fallback={<div className="min-h-dvh" />}>
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
@@ -63,6 +65,7 @@ function Shell() {
           </Routes>
         </AnimatePresence>
       </Suspense>
+      </div>
       {!fullscreen && <BottomNav />}
     </>
   )

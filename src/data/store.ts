@@ -19,7 +19,7 @@ export interface Reminder {
 
 export interface Settings {
   theme: ThemeName
-  /** No words in the player, neutral app name and icon. */
+  /** Neutral words in the player, neutral app name and icon. */
   discreet: boolean
   haptics: boolean
   tones: boolean

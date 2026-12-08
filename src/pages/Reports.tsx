@@ -41,7 +41,7 @@ export default function ReportsPage() {
   }
 
   return (
-    <Page>
+    <Page size="narrow">
       <div className="no-print">
         <PageHeader back title="Reports" subtitle="Auto-generated summaries you can save or share." />
         <Segmented

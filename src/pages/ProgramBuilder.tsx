@@ -66,7 +66,7 @@ export default function ProgramBuilderPage() {
   }
 
   return (
-    <Page>
+    <Page size="narrow">
       <PageHeader back title={existing ? 'Edit routine' : 'Build a routine'} subtitle="Pick exercises, set where you start, and choose what progresses." />
 
       <label className="block">
