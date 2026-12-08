@@ -1,1 +1,230 @@
 @import "tailwindcss";
+
+/* ───────────────────────── Design tokens ─────────────────────────
+   Every colour is a CSS variable so themes (and later Telegram's
+   themeParams) can swap them at runtime. Tailwind utilities map onto
+   them: bg-bg, bg-surface, text-ink, text-ink-2, border-line, …      */
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent-a);
+  --color-accent-2: var(--accent-b);
+  --color-on-accent: var(--on-accent);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-chart-3: var(--chart-3);
+
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-card: 1.5rem;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1016;
+  --bg-2: #101823;
+  --surface: rgb(255 255 255 / 0.045);
+  --surface-2: rgb(255 255 255 / 0.08);
+  --line: rgb(255 255 255 / 0.08);
+  --ink: #e8edf2;
+  --ink-2: #a7b1bd;
+  --ink-3: #7d8896;
+  --accent-a: #2dd4bf;
+  --accent-b: #8b5cf6;
+  --on-accent: #071014;
+  --good: #34d399;
+  --warn: #fbbf24;
+  --chart-3: #f2a65a;
+  --glow-a: rgb(45 212 191 / 0.13);
+  --glow-b: rgb(139 92 246 / 0.12);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f6f3;
+  --bg-2: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #efefeb;
+  --line: rgb(20 22 26 / 0.08);
+  --ink: #15181d;
+  --ink-2: #4b5563;
+  --ink-3: #6b7280;
+  --accent-a: #0d9488;
+  --accent-b: #7c3aed;
+  --on-accent: #ffffff;
+  --good: #059669;
+  --warn: #b45309;
+  --chart-3: #c2410c;
+  --glow-a: rgb(13 148 136 / 0.07);
+  --glow-b: rgb(124 58 237 / 0.06);
+}
+
+[data-theme="warm"] {
+  color-scheme: light;
+  --bg: #f3ece3;
+  --bg-2: #fbf6f0;
+  --surface: #fffbf6;
+  --surface-2: #ece2d6;
+  --line: rgb(60 40 25 / 0.1);
+  --ink: #2b211b;
+  --ink-2: #5f4f44;
+  --ink-3: #85725f;
+  --accent-a: #c8603f;
+  --accent-b: #8e4f7e;
+  --on-accent: #ffffff;
+  --good: #4d7c4a;
+  --warn: #a16207;
+  --chart-3: #3f7a8c;
+  --glow-a: rgb(200 96 63 / 0.08);
+  --glow-b: rgb(142 79 126 / 0.07);
+}
+
+/* ───────────────────────── Base ───────────────────────── */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(60rem 40rem at 110% -10%, var(--glow-b), transparent 60%),
+    radial-gradient(50rem 36rem at -20% 10%, var(--glow-a), transparent 60%);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-a);
+  outline-offset: 3px;
+  border-radius: 0.75rem;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent-a) 35%, transparent);
+}
+
+/* ───────────────────────── Utilities ───────────────────────── */
+
+@utility bg-accent-gradient {
+  background-image: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+}
+
+@utility text-gradient {
+  background-image: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility glass {
+  background: color-mix(in oklab, var(--bg-2) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@utility pt-safe {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+/* Range input, styled once for the whole app */
+input[type="range"].range {
+  appearance: none;
+  width: 100%;
+  height: 2.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].range::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-a), var(--accent-b)) 0 / var(--fill, 50%) 100% no-repeat, var(--surface-2);
+}
+input[type="range"].range::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+input[type="range"].range::-moz-range-progress {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-a), var(--accent-b));
+}
+input[type="range"].range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.5625rem;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+}
+input[type="range"].range::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ───────────────────────── Print (reports) ─────────────────────────
+   Reports print on white paper regardless of theme.                */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    --ink: #111;
+    --ink-2: #333;
+    --ink-3: #555;
+    --line: #ddd;
+    --surface: #fff;
+    --surface-2: #f4f4f4;
+    box-shadow: none !important;
+    border-color: #ddd !important;
+    color: #111 !important;
+  }
+}
