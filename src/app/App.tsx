@@ -1,7 +1,8 @@
 import { AnimatePresence, MotionConfig } from 'framer-motion'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAppState } from '@/data/store'
+import { startAutoSync } from '@/data/sync'
 import HomePage from '@/pages/Home'
 import { BottomNav } from './BottomNav'
 import { useAppearance } from './effects'
@@ -9,11 +10,17 @@ import { UpdateBanner } from './UpdateBanner'
 
 const PlayerPage = lazy(() => import('@/player/PlayerPage'))
 const OnboardingPage = lazy(() => import('@/pages/Onboarding'))
+const ProgressPage = lazy(() => import('@/pages/Progress'))
+const JournalPage = lazy(() => import('@/pages/Journal'))
+const ReportsPage = lazy(() => import('@/pages/Reports'))
+const PhysioReportPage = lazy(() => import('@/pages/PhysioReport'))
+const SettingsPage = lazy(() => import('@/pages/Settings'))
 
 const FULLSCREEN = ['/play', '/onboarding', '/report/', '/rhythm', '/baseline']
 
 function Shell() {
   useAppearance()
+  useEffect(() => startAutoSync(), [])
   const location = useLocation()
   const { onboarded } = useAppState()
   const fullscreen = FULLSCREEN.some((p) => location.pathname.startsWith(p))
@@ -29,6 +36,11 @@ function Shell() {
             <Route path="/" element={<HomePage />} />
             <Route path="/play" element={<PlayerPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/progress" element={<ProgressPage />} />
+            <Route path="/journal" element={<JournalPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/report/physio" element={<PhysioReportPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AnimatePresence>
