@@ -10,7 +10,7 @@ let wb: Workbox | null = null
 
 export function registerServiceWorker() {
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return
-  wb = new Workbox('/sw.js', { type: 'module' })
+  wb = new Workbox(`${import.meta.env.BASE_URL}sw.js`, { type: 'module', scope: import.meta.env.BASE_URL })
   wb.addEventListener('waiting', () => {
     waiting = true
     listeners.forEach((l) => l())

@@ -98,9 +98,20 @@ Restart `npm run dev`. Nothing visible changes yet: sign-in appears after step 2
 
 ---
 
-## 3. Deploy (Vercel or Cloudflare Pages)
+## 3. Deploy (GitHub Pages, Vercel or Cloudflare Pages)
 
 The app is a static single-page app: the build output is the `dist/` folder.
+
+### GitHub Pages
+
+`.github/workflows/deploy-pages.yml` builds and publishes the app on every push to `main`, at `https://<user>.github.io/<repo>/` (it sets `BASE_PATH` to the repository name, so every link, the service worker and the Google redirect live under that sub-path).
+
+1. On GitHub, open the repository → **Settings → Pages** → **Build and deployment → Source: GitHub Actions**.
+2. Push to `main` (or **Actions → Deploy to GitHub Pages → Run workflow**).
+3. The workflow contains this project's browser-safe values (Supabase URL, publishable key, public VAPID key). If they change, set repository **variables** with the same names under **Settings → Secrets and variables → Actions → Variables**; they take priority.
+4. In Supabase → **Authentication → URL Configuration**, the Redirect URLs need `https://<user>.github.io/<repo>/**`, and Google's **Authorized JavaScript origins** need `https://<user>.github.io` (origin only, no path).
+
+To test a sub-path build locally (PowerShell): `$env:BASE_PATH='Kegel_Counter'; npm run build; npx vite preview`, then open <http://localhost:4173/Kegel_Counter/>.
 
 ### Vercel
 
@@ -132,14 +143,10 @@ npm run gen:vapid
 It prints three things, ready to copy:
 
 1. `VITE_VAPID_PUBLIC_KEY=…` → add it to `.env.local` **and** to Vercel/Cloudflare environment variables, then redeploy.
-2. A `npx supabase secrets set …` command. Replace `you@example.com` with your email and run it (needs `npx supabase link` from step 1). It stores the private key and a random `CRON_SECRET` for the function.
+2. A `npx supabase secrets set …` command (run `npx supabase login` once first). It stores the private key and a random `CRON_SECRET` for the function. Set `VAPID_SUBJECT` (a `mailto:` address or your site URL) before running the script, or edit it in the printed command.
 3. Two `vault.create_secret` SQL lines → used in step 5.
 
-Then deploy the reminder function:
-
-```powershell
-npx supabase functions deploy send-reminders
-```
+and the command to deploy the reminder function. The project URL and `--project-ref` are filled in from `.env.local`. To keep the output, run `npm run -s gen:vapid > push-secrets.local.txt` (that file name is git-ignored).
 
 Users turn reminders on in **Settings → Reminders → Turn on push reminders**.
 

@@ -2,15 +2,15 @@
   "name": "Daily",
   "short_name": "Daily",
   "description": "Daily routine.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ECEAE5",
   "theme_color": "#ECEAE5",
   "icons": [
-    { "src": "/icons/discreet-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/discreet-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/discreet-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/discreet-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/discreet-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/discreet-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

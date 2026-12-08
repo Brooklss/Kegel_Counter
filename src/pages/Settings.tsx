@@ -251,7 +251,7 @@ export default function SettingsPage() {
                 variant="secondary"
                 block
                 onClick={() =>
-                  downloadText('floor-reminders.ics', buildIcs(s.reminders, { title: s.discreet ? 'Daily routine' : 'Floor session', url: window.location.origin }), 'text/calendar')
+                  downloadText('floor-reminders.ics', buildIcs(s.reminders, { title: s.discreet ? 'Daily routine' : 'Floor session', url: window.location.origin + import.meta.env.BASE_URL }), 'text/calendar')
                 }
               >
                 <Icon name="calendar" size={18} /> Add to calendar (.ics)

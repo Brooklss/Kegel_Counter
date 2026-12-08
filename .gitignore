@@ -11,3 +11,6 @@ dev-dist
 supabase/.temp
 supabase/.branches
 coverage
+
+# Generated secrets (npm run gen:vapid > push-secrets.local.txt)
+*.local.txt

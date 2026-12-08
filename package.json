@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
     "db:push": "supabase db push",
     "db:seed": "node --env-file-if-exists=.env.local scripts/seed.mjs",
-    "gen:vapid": "node scripts/gen-vapid.mjs",
+    "gen:vapid": "node --env-file-if-exists=.env.local scripts/gen-vapid.mjs",
     "gen:icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {

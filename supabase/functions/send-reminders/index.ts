@@ -77,8 +77,8 @@ Deno.serve(async (req) => {
     const discreet = Boolean((profile?.settings as { discreet?: boolean } | null)?.discreet)
     const payload = JSON.stringify(
       discreet
-        ? { title: 'Daily', body: 'A gentle reminder.', url: '/play', discreet: true }
-        : { title: 'Floor', body: 'Time for a short session. A few calm minutes.', url: '/play' },
+        ? { title: 'Daily', body: 'A gentle reminder.', url: 'play', discreet: true }
+        : { title: 'Floor', body: 'Time for a short session. A few calm minutes.', url: 'play' },
     )
     const { data: subs } = await sb.from('push_subscriptions').select('id,endpoint,p256dh,auth').eq('user_id', userId)
     for (const s of subs ?? []) {

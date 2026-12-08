@@ -18,10 +18,11 @@ export function useAppearance() {
 
   useEffect(() => {
     document.title = discreet ? 'Daily' : 'Floor'
-    const set = (id: string, href: string) => document.getElementById(id)?.setAttribute('href', href)
-    set('app-manifest', discreet ? '/manifest-discreet.webmanifest' : '/manifest.webmanifest')
-    set('app-favicon', discreet ? '/icons/discreet.svg' : '/icons/icon.svg')
-    set('app-touch-icon', discreet ? '/icons/discreet-apple-touch-icon.png' : '/icons/apple-touch-icon.png')
+    const base = import.meta.env.BASE_URL
+    const set = (id: string, path: string) => document.getElementById(id)?.setAttribute('href', base + path)
+    set('app-manifest', discreet ? 'manifest-discreet.webmanifest' : 'manifest.webmanifest')
+    set('app-favicon', discreet ? 'icons/discreet.svg' : 'icons/icon.svg')
+    set('app-touch-icon', discreet ? 'icons/discreet-apple-touch-icon.png' : 'icons/apple-touch-icon.png')
   }, [discreet])
 }
 

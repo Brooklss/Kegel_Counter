@@ -27,7 +27,7 @@ export function createWebAuth(): AuthAdapter {
       if (!supabase) throw new Error('Sign-in is not configured. See SETUP.md.')
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${window.location.origin}/settings` },
+        options: { redirectTo: new URL('settings', window.location.origin + import.meta.env.BASE_URL).href },
       })
       if (error) throw error
     },

@@ -7,7 +7,9 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<{ url: str
 // Offline: the whole app shell is precached; every navigation serves index.html.
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')))
+// URLs resolve against the worker's scope, so the app works at / or a sub-path (GitHub Pages).
+const scoped = (path: string) => new URL(path.replace(/^\/+/, ''), self.registration.scope).href
+registerRoute(new NavigationRoute(createHandlerBoundToURL(scoped('index.html'))))
 
 // The page asks us to activate a new version (after the user taps "Reload").
 self.addEventListener('message', (event) => {
@@ -37,21 +39,21 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body,
       tag: data.tag ?? 'floor-reminder',
-      icon: discreet ? '/icons/discreet-192.png' : '/icons/icon-192.png',
-      badge: discreet ? '/icons/discreet-192.png' : '/icons/icon-192.png',
-      data: { url: data.url ?? '/' },
+      icon: scoped(discreet ? 'icons/discreet-192.png' : 'icons/icon-192.png'),
+      badge: scoped(discreet ? 'icons/discreet-192.png' : 'icons/icon-192.png'),
+      data: { url: scoped(data.url ?? '') },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL((event.notification.data?.url as string) ?? '/', self.location.origin).href
+  const url = (event.notification.data?.url as string) ?? scoped('')
   event.waitUntil(
     (async () => {
       const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       for (const c of clients) {
-        if (new URL(c.url).origin === self.location.origin) {
+        if (c.url.startsWith(self.registration.scope)) {
           await c.focus()
           if ('navigate' in c) await (c as WindowClient).navigate(url)
           return
