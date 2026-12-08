@@ -5,7 +5,6 @@ import { cx } from '@/lib/cx'
 const ITEMS: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/', label: 'Today', icon: 'home' },
   { to: '/progress', label: 'Progress', icon: 'chart' },
-  { to: '/journal', label: 'Journal', icon: 'journal' },
   { to: '/programs', label: 'Programs', icon: 'layers' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ]
@@ -13,7 +12,7 @@ const ITEMS: Array<{ to: string; label: string; icon: IconName }> = [
 export function BottomNav() {
   return (
     <nav aria-label="Main" className="no-print fixed bottom-0 inset-x-0 z-30 glass border-t border-line pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto max-w-xl grid grid-cols-5">
+      <ul className="mx-auto max-w-xl grid grid-cols-4">
         {ITEMS.map((it) => (
           <li key={it.to}>
             <NavLink

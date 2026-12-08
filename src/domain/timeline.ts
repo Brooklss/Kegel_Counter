@@ -58,6 +58,9 @@ function expandRep(exerciseId: keyof typeof EXERCISE_BY_ID, params: TrainingPara
 
 const round1 = (x: number) => Math.round(x * 10) / 10
 
+/** Exercises whose squeezes count as quality contractions (breathing and relaxation work don't). */
+const QUALITY = new Set(['hold', 'flick'])
+
 /** Turn a program + params into a flat, timed list of steps for the player. */
 export function compileWorkout(program: Pick<ProgramDef, 'blocks'>, params: TrainingParams): CompiledWorkout {
   const blocks: CompiledBlock[] = []
@@ -113,7 +116,7 @@ export function compileWorkout(program: Pick<ProgramDef, 'blocks'>, params: Trai
             label,
             sub,
             breath: e.tpl.breath ?? 'natural',
-            cue: e.tpl.cue === 'cough' ? 'cough' : CUE_BY_KIND[e.tpl.kind],
+            cue: e.tpl.cue === 'lock' ? 'lock' : CUE_BY_KIND[e.tpl.kind],
             blockIndex,
             exerciseId: ex.id,
             setIndex: s,
@@ -126,23 +129,17 @@ export function compileWorkout(program: Pick<ProgramDef, 'blocks'>, params: Trai
       }
       const setRest = evalNum(ex.setRest, params)
       if (s < sets - 1 && setRest > 0) {
-        push({
-          kind: 'rest',
-          seconds: setRest,
-          from: prev,
-          to: 0,
-          label: 'Rest',
-          sub: `Next: set ${s + 2} of ${sets}`,
-          breath: 'natural',
-          cue: 'rest',
-          blockIndex,
-          exerciseId: ex.id,
-          setIndex: s,
-          repIndex: -1,
-          repEnd: false,
-          tension: false,
-          levels,
-        })
+        const between = { blockIndex, exerciseId: ex.id, setIndex: s, repIndex: -1, repEnd: false, tension: false, levels }
+        const nextSet = `Next: set ${s + 2} of ${sets}`
+        let rest = setRest
+        // Long set breaks become a guided reverse Kegel: lengthen the floor so fatigue
+        // doesn't build into tightness (hypertonicity) across the session.
+        if (setRest >= TRAINING.relaxBetweenSetsMinSeconds) {
+          push({ ...between, kind: 'release', seconds: 5, from: prev, to: -0.5, label: 'Drop & breathe', sub: `Reverse Kegel · ${nextSet}`, breath: 'in', cue: 'release' })
+          push({ ...between, kind: 'release', seconds: 4, from: prev, to: 0, label: 'Soften', sub: `Reverse Kegel · ${nextSet}`, breath: 'out', cue: 'rest' })
+          rest -= 9
+        }
+        if (rest > 0) push({ ...between, kind: 'rest', seconds: rest, from: prev, to: 0, label: 'Rest', sub: nextSet, breath: 'natural', cue: 'rest' })
       }
     }
 
@@ -165,7 +162,7 @@ export function compileWorkout(program: Pick<ProgramDef, 'blocks'>, params: Trai
     steps,
     totalSeconds: round1(steps.reduce((a, s) => a + s.seconds, 0)),
     tensionSeconds: round1(steps.reduce((a, s) => a + (s.tension ? s.seconds : 0), 0)),
-    contractions: steps.filter((s) => s.kind === 'contract' && s.from <= 0.05 && s.to > 0).length,
+    contractions: steps.filter((s) => s.kind === 'contract' && s.from <= 0.05 && s.to > 0 && QUALITY.has(EXERCISE_BY_ID[s.exerciseId].counts)).length,
   }
 }
 

@@ -75,7 +75,7 @@ export function createTelegramPlatform(): Platform {
       setTimeout(() => tg.HapticFeedback.impactOccurred('light'), 110)
     },
     rest: () => tg.HapticFeedback.impactOccurred('soft'),
-    cough: () => tg.HapticFeedback.notificationOccurred('warning'),
+    lock: () => tg.HapticFeedback.notificationOccurred('warning'),
     done: () => tg.HapticFeedback.notificationOccurred('success'),
   }
 

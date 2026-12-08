@@ -1,3 +1,4 @@
+import { AccountBadge } from '@/components/AccountBadge'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BaselineTest } from '@/components/BaselineTest'
@@ -14,10 +15,11 @@ export default function BaselinePage() {
 
   return (
     <div className="mx-auto w-full max-w-md min-h-dvh px-5 pt-safe pb-safe flex flex-col">
-      <div className="h-14 flex items-center -mx-2">
+      <div className="h-14 flex items-center justify-between -mx-2">
         <IconButton label="Close" onClick={() => navigate(-1)}>
           <Icon name="close" />
         </IconButton>
+        <AccountBadge />
       </div>
       <div className="flex-1 flex flex-col justify-center py-6">
         {done ? (

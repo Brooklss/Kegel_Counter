@@ -25,6 +25,7 @@ export function withinCaps(program: Pick<ProgramDef, 'blocks'>, params: Training
   const w = compileWorkout(program, params)
   return (
     w.totalSeconds <= TRAINING.maxSessionSeconds &&
+    w.contractions <= TRAINING.session.maxContractions &&
     w.contractions * params.sessionsPerDay <= TRAINING.daily.maxContractions &&
     w.tensionSeconds * params.sessionsPerDay <= TRAINING.daily.maxTensionSeconds
   )
@@ -119,17 +120,22 @@ export interface SessionPlan {
   program: ProgramDef
   level: number
   params: TrainingParams
+  /** Lighter session: a deload week, or a recovery session after fatigue/discomfort. */
   deload: boolean
+  /** This session is a recovery session (last session reported fatigue or discomfort). */
+  recovery: boolean
   workout: CompiledWorkout
   maxed: boolean
 }
 
 export function planSession(program: ProgramDef, state: ProgramState, now: Date = new Date()): SessionPlan {
   const level = Math.min(state.level, maxLevel(program))
-  const deload = isDeloadWeek(state.startedAt, now)
+  const recovery = state.lastChange?.recovery === true
+  const deload = recovery || isDeloadWeek(state.startedAt, now)
   const base = paramsForLevel(program, level)
-  const params = deload ? applyDeload(base) : base
-  return { program, level, params, deload, workout: compileWorkout(program, params), maxed: level >= maxLevel(program) }
+  let params = deload ? applyDeload(base) : base
+  if (recovery) params = { ...params, relaxReps: Math.min(TRAINING.caps.relaxReps.max, params.relaxReps + TRAINING.recoveryExtraRelaxReps) }
+  return { program, level, params, deload, recovery, workout: compileWorkout(program, params), maxed: level >= maxLevel(program) }
 }
 
 export function newProgramState(programId: ProgramId, at: string, level = 0, discomfortAt: string[] = []): ProgramState {
@@ -138,7 +144,7 @@ export function newProgramState(programId: ProgramId, at: string, level = 0, dis
 
 // ── Rating → next level ────────────────────────────────────────────────────
 
-export type ChangeKind = 'up' | 'down' | 'repeat' | 'counting' | 'deload' | 'maxed' | 'none'
+export type ChangeKind = 'up' | 'down' | 'repeat' | 'partial' | 'counting' | 'deload' | 'maxed' | 'none'
 
 export interface RatingOutcome {
   change: ChangeKind
@@ -147,11 +153,15 @@ export interface RatingOutcome {
   suggestPhysio: boolean
   /** Program the user should be moved to (safety), if any. */
   switchTo?: ProgramId
+  /** Next session is a lighter recovery session with extra reverse Kegels. */
+  recovery?: boolean
 }
 
 export interface RatingInput {
   rating: Rating
   discomfort: boolean
+  /** Every prescribed rep was completed (the session was not ended early). Defaults to true. */
+  completed?: boolean
   /** ISO time of the session. */
   at: string
   /** Automatic progression. When false, the level never changes automatically. Safety rules still apply. */
@@ -182,22 +192,33 @@ export function applyRating(program: ProgramDef, state: ProgramState, input: Rat
   if (!input.adaptive) return { state: s, outcome }
 
   const top = maxLevel(program)
+  // Fatigue or discomfort: step back one level and make the next session a recovery session.
   if (input.discomfort || input.rating === 'failed') {
     const prevLevel = Math.min(s.level, top)
     s.goodStreak = 0
+    outcome.recovery = true
     if (prevLevel > 0) {
       outcome.variable = variableAtLevel(program, prevLevel)
       s.level = prevLevel - 1
       outcome.change = 'down'
-      s.lastChange = { at: input.at, kind: 'down', variable: outcome.variable }
+      s.lastChange = { at: input.at, kind: 'down', variable: outcome.variable, recovery: true }
     } else {
       s.level = 0
       outcome.change = 'repeat'
-      s.lastChange = { at: input.at, kind: 'repeat' }
+      s.lastChange = { at: input.at, kind: 'repeat', recovery: true }
     }
     return { state: s, outcome }
   }
 
+  // Partial session: hold steady until every prescribed rep is done cleanly.
+  if (input.completed === false) {
+    s.goodStreak = 0
+    outcome.change = 'partial'
+    s.lastChange = { at: input.at, kind: 'repeat' }
+    return { state: s, outcome }
+  }
+
+  // Completed, but at a high effort: consolidate at this level.
   if (input.rating === 'hard') {
     s.goodStreak = 0
     outcome.change = 'repeat'
@@ -205,12 +226,20 @@ export function applyRating(program: ProgramDef, state: ProgramState, input: Rat
     return { state: s, outcome }
   }
 
-  // easy / just right
+  // Completed cleanly, effort easy or solid.
   const need = TRAINING.goodSessionsToProgress
+  if (s.lastChange?.recovery) {
+    // A clean recovery session clears the recovery flag; progression resumes next time.
+    s.goodStreak = 0
+    outcome.change = 'repeat'
+    s.lastChange = { at: input.at, kind: 'repeat' }
+    return { state: s, outcome }
+  }
   if (isDeloadWeek(s.startedAt, new Date(input.at))) {
     // No progression during a deload week; keep momentum so the first good session after it can progress.
     s.goodStreak = Math.min(s.goodStreak + 1, need - 1)
     outcome.change = 'deload'
+    s.lastChange = { at: input.at, kind: 'repeat' }
     return { state: s, outcome }
   }
   s.goodStreak += 1
@@ -255,15 +284,15 @@ export function retestDue(lastTakenAt: string | undefined, now: Date = new Date(
 // ── Presentation helpers ───────────────────────────────────────────────────
 
 export const VARIABLE_LABEL: Record<ProgressionVar, string> = {
-  holdSeconds: 'Hold time',
+  holdSeconds: 'Rigidity hold time',
   restRatio: 'Rest between holds',
-  reps: 'Reps per set',
+  reps: 'Holds per set',
   sets: 'Sets',
-  flicks: 'Quick flicks',
+  flicks: 'Control flicks',
   elevatorLevels: 'Elevator floors',
   sessionsPerDay: 'Sessions per day',
-  ladderSeconds: 'Long hold',
-  relaxReps: 'Relaxation breaths',
+  ladderSeconds: 'Stamina hold',
+  relaxReps: 'Reverse Kegels',
 }
 
 export function formatVariable(v: ProgressionVar, value: number): string {
@@ -282,13 +311,17 @@ export function describeChange(outcome: RatingOutcome): string {
   const name = outcome.variable ? VARIABLE_LABEL[outcome.variable].toLowerCase() : 'one variable'
   switch (outcome.change) {
     case 'up':
-      return `Nice. Next session goes up a level: ${name}.`
+      return `Every rep clean. Next session steps up: ${name}.`
     case 'down':
-      return `We'll ease back one level (${name}) next time.`
+      return `We'll ease back one level (${name}) and make the next session a lighter recovery session with extra reverse Kegels.`
     case 'repeat':
-      return "We'll repeat this level next time."
+      return outcome.recovery
+        ? 'Next session is a lighter recovery session with extra reverse Kegels.'
+        : 'Same prescription next time, to make every rep solid before stepping up.'
+    case 'partial':
+      return "Partial session saved. We'll hold this level until you complete every rep."
     case 'counting':
-      return 'One more good session and you level up.'
+      return 'One more clean session and you level up.'
     case 'deload':
       return 'Deload week: lighter sessions help you recover and come back stronger.'
     case 'maxed':

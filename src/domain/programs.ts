@@ -1,7 +1,8 @@
 import type { ProgramDef } from './types'
 
-// Built-in programs. Every program includes relaxation work (pelvic floor drops):
-// a strong floor is one that can also fully let go.
+// Built-in programs, all aimed at men's erection quality, stamina and ejaculatory
+// control. Every program includes reverse Kegels: a strong floor is one that can
+// also fully let go (an over-tight floor is linked to pain and early ejaculation).
 // NOTE: this file must only `import type` (the seed script loads it in Node).
 
 export const PROGRAMS: ProgramDef[] = [
@@ -9,38 +10,58 @@ export const PROGRAMS: ProgramDef[] = [
     id: 'beginner',
     name: 'Foundations',
     tagline: 'Start here',
-    description: 'Short holds, quick flicks and plenty of rest to learn the movement and build a habit.',
-    base: { holdSeconds: 3, restRatio: 2, reps: 6, sets: 2, flicks: 5, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 6, relaxReps: 4 },
-    progression: ['holdSeconds', 'reps', 'flicks', 'restRatio', 'sets', 'sessionsPerDay'],
+    description:
+      'Learn to find and isolate the muscles at the base of the penis. 5-second rigidity holds, control flicks and reverse Kegels between sets, at about 30 contractions a session.',
+    base: { holdSeconds: 5, restRatio: 1.5, reps: 6, sets: 2, flicks: 8, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 8, relaxReps: 4 },
+    progression: ['holdSeconds', 'reps', 'flicks', 'holdSeconds', 'restRatio', 'sets', 'sessionsPerDay'],
     blocks: [{ exercise: 'breath-sync', reps: 4 }, { exercise: 'slow-holds' }, { exercise: 'quick-flicks' }, { exercise: 'reverse-kegel' }],
   },
   {
     id: 'intermediate',
-    name: 'Strength',
-    tagline: 'Build on the basics',
-    description: 'Longer holds, elevator control and the Knack for everyday confidence.',
-    base: { holdSeconds: 5, restRatio: 1.5, reps: 8, sets: 2, flicks: 8, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 8, relaxReps: 5 },
-    progression: ['holdSeconds', 'reps', 'flicks', 'elevatorLevels', 'restRatio', 'sets', 'sessionsPerDay'],
+    name: 'Rigidity',
+    tagline: 'Firmer, longer-lasting erections',
+    description:
+      'Long holds, a rigidity pyramid and graded elevator work to strengthen the muscles that trap blood in an erection, balanced with fast flicks and reverse Kegels.',
+    base: { holdSeconds: 6, restRatio: 1.5, reps: 8, sets: 2, flicks: 8, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 10, relaxReps: 4 },
+    progression: ['holdSeconds', 'reps', 'holdSeconds', 'flicks', 'elevatorLevels', 'restRatio', 'sets', 'sessionsPerDay'],
     blocks: [
       { exercise: 'breath-sync', reps: 4 },
       { exercise: 'slow-holds' },
-      { exercise: 'quick-flicks' },
+      { exercise: 'pyramid', sets: 1 },
       { exercise: 'elevator' },
+      { exercise: 'quick-flicks', sets: 1 },
+      { exercise: 'reverse-kegel' },
+    ],
+  },
+  {
+    id: 'mens-health',
+    name: 'Stamina & control',
+    tagline: 'Last longer, finish when you choose',
+    description:
+      'Fast control flicks, the urge lock and breath control to master the ejaculatory reflex, with rigidity holds and plenty of reverse Kegels so the floor stays responsive, not tight.',
+    base: { holdSeconds: 5, restRatio: 1.5, reps: 6, sets: 2, flicks: 10, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 8, relaxReps: 5 },
+    progression: ['flicks', 'holdSeconds', 'reps', 'flicks', 'elevatorLevels', 'restRatio', 'sets', 'sessionsPerDay'],
+    blocks: [
+      { exercise: 'breath-sync', reps: 5 },
+      { exercise: 'quick-flicks' },
+      { exercise: 'slow-holds', sets: 1 },
       { exercise: 'knack' },
+      { exercise: 'elevator' },
       { exercise: 'reverse-kegel' },
     ],
   },
   {
     id: 'advanced',
-    name: 'Performance',
-    tagline: 'For strong, consistent trainers',
-    description: 'Pyramids, pulses and an endurance ladder, with enough relaxation to stay balanced.',
-    base: { holdSeconds: 7, restRatio: 1.25, reps: 8, sets: 2, flicks: 10, elevatorLevels: 4, sessionsPerDay: 2, ladderSeconds: 10, relaxReps: 5 },
+    name: 'Peak performance',
+    tagline: 'Rigidity, stamina and control together',
+    description:
+      'Pyramids, a long stamina hold, stamina pulses, control flicks and the urge lock, for men who already train consistently. Stays inside 50 quality contractions a session.',
+    base: { holdSeconds: 7, restRatio: 1.25, reps: 7, sets: 2, flicks: 8, elevatorLevels: 4, sessionsPerDay: 2, ladderSeconds: 12, relaxReps: 5 },
     progression: ['holdSeconds', 'ladderSeconds', 'flicks', 'reps', 'elevatorLevels', 'restRatio', 'sessionsPerDay'],
     blocks: [
       { exercise: 'breath-sync', reps: 4 },
       { exercise: 'pyramid', sets: 1 },
-      { exercise: 'quick-flicks' },
+      { exercise: 'quick-flicks', sets: 1 },
       { exercise: 'elevator' },
       { exercise: 'pulses' },
       { exercise: 'endurance-ladder', sets: 1 },
@@ -49,41 +70,11 @@ export const PROGRAMS: ProgramDef[] = [
     ],
   },
   {
-    id: 'postpartum',
-    name: 'Postpartum',
-    tagline: 'A gentle return',
-    description: 'Soft squeezes, long releases and lots of breathing. Progresses slowly. Check with your clinician first.',
-    base: { holdSeconds: 2, restRatio: 2.5, reps: 4, sets: 1, flicks: 3, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 5, relaxReps: 5 },
-    progression: ['reps', 'holdSeconds', 'restRatio', 'flicks', 'sets', 'sessionsPerDay'],
-    blocks: [
-      { exercise: 'breath-sync', reps: 6 },
-      { exercise: 'reverse-kegel' },
-      { exercise: 'slow-holds', intensityScale: 0.7 },
-      { exercise: 'quick-flicks', intensityScale: 0.8 },
-      { exercise: 'reverse-kegel', reps: 3 },
-    ],
-  },
-  {
-    id: 'mens-health',
-    name: "Men's health",
-    tagline: 'Control and endurance',
-    description: 'Endurance holds, fast flicks, elevator control and the Knack, balanced with relaxation.',
-    base: { holdSeconds: 4, restRatio: 1.75, reps: 8, sets: 2, flicks: 8, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 8, relaxReps: 4 },
-    progression: ['holdSeconds', 'flicks', 'reps', 'elevatorLevels', 'restRatio', 'sets', 'sessionsPerDay'],
-    blocks: [
-      { exercise: 'breath-sync', reps: 4 },
-      { exercise: 'slow-holds' },
-      { exercise: 'quick-flicks' },
-      { exercise: 'knack' },
-      { exercise: 'elevator' },
-      { exercise: 'reverse-kegel' },
-    ],
-  },
-  {
     id: 'relaxation',
-    name: 'Release',
-    tagline: 'For tightness or discomfort',
-    description: 'Mostly lengthening and breathing with only light, short squeezes. Progress adds relaxation, not strength.',
+    name: 'Reset',
+    tagline: 'For tightness, pain or finishing too fast',
+    description:
+      'Mostly reverse Kegels and slow breathing with only light, short squeezes. An over-tight pelvic floor is a common cause of pelvic pain and early ejaculation. Progress adds relaxation, not strength.',
     base: { holdSeconds: 3, restRatio: 3, reps: 4, sets: 1, flicks: 3, elevatorLevels: 3, sessionsPerDay: 2, ladderSeconds: 5, relaxReps: 6 },
     progression: ['relaxReps', 'reps'],
     blocks: [

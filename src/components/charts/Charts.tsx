@@ -122,7 +122,7 @@ export function TrendLine({
   )
 }
 
-/** Several series sharing ONE axis and unit (e.g. symptom scores 0–10). */
+/** Several series sharing ONE axis and unit (e.g. hold seconds per exercise). */
 export function MultiLine({ data, x, series, unit, height = 190, xFormat, labelFormat, yDomain }: Common & { series: Array<{ key: string; label: string; color: string }> }) {
   return (
     <div style={{ height }}>

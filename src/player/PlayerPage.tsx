@@ -1,3 +1,4 @@
+import { AccountBadge } from '@/components/AccountBadge'
 import { AnimatePresence, motion, useReducedMotion, useTransform } from 'framer-motion'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -144,12 +145,15 @@ export default function PlayerPage() {
             </>
           )}
         </div>
-        <IconButton
-          label={settings.tones || settings.voice ? 'Mute sounds' : 'Turn sounds on'}
-          onClick={() => updateSettings(settings.tones || settings.voice ? { tones: false, voice: false } : { tones: true })}
-        >
-          <Icon name="volume" className={cx(!(settings.tones || settings.voice) && 'opacity-40')} />
-        </IconButton>
+        <div className="flex items-center gap-1">
+          <IconButton
+            label={settings.tones || settings.voice ? 'Mute sounds' : 'Turn sounds on'}
+            onClick={() => updateSettings(settings.tones || settings.voice ? { tones: false, voice: false } : { tones: true })}
+          >
+            <Icon name="volume" className={cx(!(settings.tones || settings.voice) && 'opacity-40')} />
+          </IconButton>
+          <AccountBadge />
+        </div>
       </div>
       <ProgressBar overall={player.overall} />
 
@@ -170,7 +174,7 @@ export default function PlayerPage() {
                 exit={reduced ? undefined : { opacity: 0, y: -8 }}
                 transition={{ duration: 0.25 }}
               >
-                <div className={cx('font-display text-[2.75rem] leading-none tracking-tight', step?.cue === 'cough' && 'text-gradient')}>
+                <div className={cx('font-display text-[2.75rem] leading-none tracking-tight', step?.cue === 'lock' && 'text-gradient')}>
                   {paused ? 'Paused' : step?.label}
                 </div>
                 <div className="text-ink-3 mt-3 text-[0.95rem]">{step?.sub}</div>
@@ -270,15 +274,16 @@ function Intro({ plan, onBegin, onClose }: { plan: ReturnType<typeof currentPlan
   const mins = Math.max(1, Math.round(plan.workout.totalSeconds / 60))
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto w-full max-w-md px-5 pt-safe pb-safe flex flex-col min-h-dvh">
-      <div className="flex justify-start -mx-2 pt-2">
+      <div className="flex items-center justify-between -mx-2 pt-2">
         <IconButton label="Close" onClick={onClose}>
           <Icon name="close" />
         </IconButton>
+        <AccountBadge />
       </div>
       <div className="pt-4 pb-6">
         <div className="flex gap-2 mb-3">
           <Badge tone="accent">Level {plan.level + 1}</Badge>
-          {plan.deload && <Badge tone="warn">Deload week · lighter</Badge>}
+          {plan.recovery ? <Badge tone="warn">Recovery · lighter</Badge> : plan.deload && <Badge tone="warn">Deload week · lighter</Badge>}
         </div>
         <h1 className="font-display text-[2.4rem] leading-tight">{settings.discreet ? 'Session' : plan.program.name}</h1>
         <p className="text-ink-2 mt-1">

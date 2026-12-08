@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { coach } from '@/audio/coach'
+import { AccountBadge } from '@/components/AccountBadge'
 import { Button, Icon, IconButton } from '@/components/ui'
 import { recordRhythm } from '@/data/actions'
 import { useAppState } from '@/data/store'
@@ -96,7 +97,7 @@ export default function RhythmPage() {
           <Icon name="close" />
         </IconButton>
         {stage === 'playing' && <span className="tabular text-sm text-ink-2">{live}% in sync</span>}
-        <span className="w-11" />
+        <AccountBadge />
       </div>
 
       {stage === 'intro' && (

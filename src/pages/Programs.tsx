@@ -31,7 +31,7 @@ export default function ProgramsPage() {
             <h2 className="font-display text-2xl mt-1">{plan.program.name}</h2>
             <p className="text-sm text-ink-2 mt-1">{plan.program.description}</p>
           </div>
-          {plan.deload && <Badge tone="warn">Deload</Badge>}
+          {plan.recovery ? <Badge tone="warn">Recovery</Badge> : plan.deload && <Badge tone="warn">Deload</Badge>}
         </div>
         <div className="flex items-center justify-between mt-5">
           <div>

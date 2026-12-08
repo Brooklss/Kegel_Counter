@@ -1,5 +1,5 @@
 import { TRAINING } from '@/config/training'
-import type { BaselineTest, SessionLog, SymptomLog } from './types'
+import type { BaselineTest, SessionLog } from './types'
 
 // Pure statistics over the user's logs. All "days" are local calendar days.
 
@@ -244,101 +244,6 @@ export function heatLevel(sessionsThatDay: number, target: number): 0 | 1 | 2 | 
   if (r < 1) return 2
   if (r < 1.5) return 3
   return 4
-}
-
-// ── Correlation: symptoms vs training ──────────────────────────────────────
-
-export function pearson(xs: number[], ys: number[]): number | null {
-  const n = Math.min(xs.length, ys.length)
-  if (n < 3) return null
-  const mx = xs.reduce((a, b) => a + b, 0) / n
-  const my = ys.reduce((a, b) => a + b, 0) / n
-  let num = 0
-  let dx = 0
-  let dy = 0
-  for (let i = 0; i < n; i++) {
-    num += (xs[i] - mx) * (ys[i] - my)
-    dx += (xs[i] - mx) ** 2
-    dy += (ys[i] - my) ** 2
-  }
-  if (dx === 0 || dy === 0) return null
-  return num / Math.sqrt(dx * dy)
-}
-
-export interface WeeklyPoint {
-  week: string
-  tensionMinutes: number
-  sessions: number
-  leaks: number | null
-  urgency: number | null
-  confidence: number | null
-  custom: number | null
-}
-
-const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
-
-export function weeklySeries(sessions: SessionLog[], symptoms: SymptomLog[], today: Date = new Date(), weeks = 12): WeeklyPoint[] {
-  const out: WeeklyPoint[] = []
-  for (let i = weeks - 1; i >= 0; i--) {
-    const p = weekPeriod(today, -i)
-    const ws = workouts(sessions).filter((s) => inPeriod(s.startedAt, p))
-    const sy = symptoms.filter((s) => s.date >= dayKey(p.start) && s.date <= dayKey(p.end))
-    out.push({
-      week: dayKey(p.start),
-      tensionMinutes: ws.reduce((a, s) => a + s.tensionSeconds, 0) / 60,
-      sessions: ws.length,
-      leaks: avg(sy.map((s) => s.leaks)),
-      urgency: avg(sy.map((s) => s.urgency)),
-      confidence: avg(sy.map((s) => s.confidence)),
-      custom: avg(sy.filter((s) => s.custom != null).map((s) => s.custom!)),
-    })
-  }
-  return out
-}
-
-export interface Insight {
-  title: string
-  body: string
-  r?: number
-}
-
-/** Plain-language insights relating training volume to symptoms. Needs a few weeks of both. */
-export function symptomInsights(points: WeeklyPoint[]): Insight[] {
-  const insights: Insight[] = []
-  const metric = (key: 'leaks' | 'urgency' | 'confidence', name: string, lowerIsBetter: boolean) => {
-    const pts = points.filter((p) => p[key] != null && p.sessions > 0)
-    if (pts.length < 4) return
-    const r = pearson(
-      pts.map((p) => p.tensionMinutes),
-      pts.map((p) => p[key]!),
-    )
-    if (r == null || Math.abs(r) < 0.3) return
-    const helpful = lowerIsBetter ? r < 0 : r > 0
-    const strength = Math.abs(r) > 0.6 ? 'clearly' : 'tend to'
-    insights.push({
-      title: helpful ? `More training, ${lowerIsBetter ? (name === 'leaks' ? 'fewer' : 'less') : 'more'} ${name}` : `Watch your ${name}`,
-      body: helpful
-        ? `In weeks you train more, your ${name} scores ${strength} ${lowerIsBetter ? 'drop' : 'rise'}.`
-        : `In weeks you train more, your ${name} scores ${strength} ${lowerIsBetter ? 'rise' : 'drop'}. If this continues, mention it to a pelvic-floor physio.`,
-      r,
-    })
-  }
-  metric('leaks', 'leaks', true)
-  metric('urgency', 'urgency', true)
-  metric('confidence', 'confidence', false)
-
-  const withLeaks = points.filter((p) => p.leaks != null)
-  if (withLeaks.length >= 4) {
-    const firstAvg = avg(withLeaks.slice(0, 2).map((p) => p.leaks!))!
-    const lastAvg = avg(withLeaks.slice(-2).map((p) => p.leaks!))!
-    const change = lastAvg - firstAvg
-    if (Math.abs(change) >= 0.5)
-      insights.push({
-        title: change < 0 ? 'Leaks trending down' : 'Leaks trending up',
-        body: `Your average leak score went from ${firstAvg.toFixed(1)} to ${lastAvg.toFixed(1)} over the period shown.`,
-      })
-  }
-  return insights
 }
 
 // ── Baselines ──────────────────────────────────────────────────────────────

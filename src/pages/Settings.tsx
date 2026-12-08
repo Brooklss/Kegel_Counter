@@ -303,7 +303,7 @@ export default function SettingsPage() {
 
       <Sheet open={confirmReset} onClose={() => setConfirmReset(false)} title="Delete all data?">
         <p className="text-ink-2">
-          This permanently removes every session, journal entry and setting from this device. It can't be undone.
+          This permanently removes every session, baseline test and setting from this device. It can't be undone.
           {user ? ' Data already synced to your account stays in the account.' : ' Export a backup first if you might want it back.'}
         </p>
         <div className="grid gap-2.5 mt-6">

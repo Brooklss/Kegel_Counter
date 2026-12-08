@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeStreak, consistency, dayKey, monthGrid, pearson, symptomInsights, weekPeriod, yearGrid, type WeeklyPoint } from './stats'
+import { computeStreak, consistency, dayKey, monthGrid, weekPeriod, yearGrid } from './stats'
 import type { SessionLog } from './types'
 
 const at = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h).toISOString()
@@ -81,27 +81,5 @@ describe('periods', () => {
     const g = yearGrid(today)
     expect(g).toHaveLength(53)
     expect(g[52].filter(Boolean).at(-1)).toBe('2026-03-04')
-  })
-})
-
-describe('correlation', () => {
-  it('computes Pearson r', () => {
-    expect(pearson([1, 2, 3, 4], [2, 4, 6, 8])).toBeCloseTo(1)
-    expect(pearson([1, 2, 3, 4], [8, 6, 4, 2])).toBeCloseTo(-1)
-    expect(pearson([1, 1, 1], [1, 2, 3])).toBeNull()
-  })
-  it('finds a helpful relationship between volume and leaks', () => {
-    const pts: WeeklyPoint[] = [5, 10, 15, 20, 25].map((t, i) => ({
-      week: `w${i}`,
-      tensionMinutes: t,
-      sessions: 5,
-      leaks: 8 - i * 1.5,
-      urgency: null,
-      confidence: null,
-      custom: null,
-    }))
-    const ins = symptomInsights(pts)
-    expect(ins.some((i) => i.title.includes('fewer leaks'))).toBe(true)
-    expect(ins.some((i) => i.title === 'Leaks trending down')).toBe(true)
   })
 })

@@ -130,7 +130,7 @@ export default function ProgramBuilderPage() {
           <Icon name="plus" size={16} /> Add exercise
         </Button>
       )}
-      {!relax && <p className="text-sm text-warn mt-2">A pelvic floor drop (relaxation) will be added at the end. Every routine needs some.</p>}
+      {!relax && <p className="text-sm text-warn mt-2">Reverse Kegels will be added at the end. Every routine needs relaxation work to keep the floor from getting tight.</p>}
 
       <SectionTitle>Starting point</SectionTitle>
       <Card className="py-2">

@@ -7,7 +7,7 @@ export type PhaseKind = 'contract' | 'hold' | 'release' | 'rest'
 export type Breath = 'in' | 'out' | 'natural'
 
 /** Distinct feedback patterns; each platform maps these to vibration/haptics/tones. */
-export type CueKind = 'squeeze' | 'hold' | 'release' | 'rest' | 'cough' | 'done'
+export type CueKind = 'squeeze' | 'hold' | 'release' | 'rest' | 'lock' | 'done'
 
 /** Every variable the progressive-overload engine is allowed to change. */
 export interface TrainingParams {
@@ -60,7 +60,7 @@ export interface PhaseTemplate {
   /** Large on-screen label. Supports {n} (1-based step in a sequence) and {N} (sequence length). */
   label?: string
   breath?: Breath
-  cue?: 'cough'
+  cue?: 'lock'
 }
 
 export type Sequence =
@@ -105,11 +105,11 @@ export interface ProgramBlock {
   exercise: ExerciseId
   reps?: Num
   sets?: Num
-  /** Scales every positive intensity (e.g. 0.6 for gentle postpartum holds). */
+  /** Scales every positive intensity (e.g. 0.5 for gentle recovery holds). */
   intensityScale?: number
 }
 
-export type ProgramId = 'beginner' | 'intermediate' | 'advanced' | 'postpartum' | 'mens-health' | 'relaxation' | (string & {})
+export type ProgramId = 'beginner' | 'intermediate' | 'advanced' | 'mens-health' | 'relaxation' | (string & {})
 
 export interface ProgramDef {
   id: ProgramId
@@ -165,23 +165,31 @@ export interface CompiledWorkout {
   steps: Step[]
   totalSeconds: number
   tensionSeconds: number
-  /** Contractions that start from rest (one per hold, flick, pulse, elevator climb). */
+  /** Quality contractions: holds, flicks, pulses and elevator climbs that start from rest (breathing and relaxation work excluded). */
   contractions: number
 }
 
 // ── Engine state & logs ────────────────────────────────────────────────────
 
+/**
+ * Post-session effort (a simple RPE scale):
+ *   easy  → RPE ≤ 4, every rep clean with plenty left
+ *   right → RPE 5–7, challenging but every rep clean
+ *   hard  → RPE 8–9, finished but the last reps were shaky
+ *   failed → fatigued: the muscles gave out or form broke down
+ */
 export type Rating = 'easy' | 'right' | 'hard' | 'failed'
 
 export interface ProgramState {
   programId: ProgramId
   level: number
-  /** Consecutive easy/just-right sessions since the last change. */
+  /** Consecutive clean sessions since the last change. */
   goodStreak: number
   /** ISO time the user started this program (drives deload weeks). */
   startedAt: string
   lastProgressionAt?: string
-  lastChange?: { at: string; kind: 'up' | 'down' | 'repeat' | 'switch'; variable?: ProgressionVar }
+  /** The engine's last decision. `recovery` marks the next session as a lighter, relaxation-heavy recovery session. */
+  lastChange?: { at: string; kind: 'up' | 'down' | 'repeat' | 'switch'; variable?: ProgressionVar; recovery?: boolean }
   /** ISO times the user flagged discomfort. */
   discomfortAt: string[]
 }
@@ -226,19 +234,6 @@ export interface BaselineTest {
   takenAt: string
   longestHoldSeconds: number
   flicksIn10s: number
-  updatedAt: string
-  syncedAt?: string
-}
-
-export interface SymptomLog {
-  id: string
-  /** Local calendar day, YYYY-MM-DD. */
-  date: string
-  leaks: number
-  urgency: number
-  confidence: number
-  custom?: number
-  note?: string
   updatedAt: string
   syncedAt?: string
 }

@@ -25,8 +25,8 @@ const day = (n: number, hour = 9) => {
   d.setHours(hour)
   return d.toISOString()
 }
-const rate = (state: ProgramState, rating: Rating, at: string, discomfort = false) =>
-  applyRating(PROGRAM_BY_ID[state.programId], state, { rating, discomfort, at, adaptive: true })
+const rate = (state: ProgramState, rating: Rating, at: string, discomfort = false, completed = true) =>
+  applyRating(PROGRAM_BY_ID[state.programId], state, { rating, discomfort, completed, at, adaptive: true })
 
 describe('programs', () => {
   it('every built-in program includes relaxation work', () => {
@@ -63,6 +63,22 @@ describe('level → params', () => {
     expect(changed.slice(0, 3)).toEqual(['holdSeconds', 'reps', 'flicks'])
   })
 
+  it('keeps every session within the quality-contraction cap, starting near the target', () => {
+    for (const p of PROGRAMS) {
+      if (p.id === 'relaxation') continue
+      expect(compileWorkout(p, p.base).contractions).toBeGreaterThanOrEqual(TRAINING.session.targetContractions - 5)
+      for (let L = 0; L <= maxLevel(p); L++) expect(compileWorkout(p, paramsForLevel(p, L)).contractions).toBeLessThanOrEqual(TRAINING.session.maxContractions)
+    }
+  })
+
+  it('puts a guided reverse Kegel between sets', () => {
+    const steps = compileWorkout(beginner, beginner.base).steps
+    const i = steps.findIndex((s) => s.label === 'Drop & breathe')
+    expect(i).toBeGreaterThan(0)
+    expect(steps[i].to).toBeLessThan(0)
+    expect(steps[i].tension).toBe(false)
+  })
+
   it('never breaks a hard cap at any level, for any program', () => {
     for (const p of PROGRAMS) {
       for (let L = 0; L <= maxLevel(p); L++) {
@@ -83,41 +99,60 @@ describe('level → params', () => {
   })
 
   it('nextStep reports the variable that will change', () => {
-    expect(nextStep(beginner, 0)).toEqual({ variable: 'holdSeconds', from: 3, to: 4 })
+    expect(nextStep(beginner, 0)).toEqual({ variable: 'holdSeconds', from: 5, to: 6 })
   })
 })
 
 describe('rating rules', () => {
   const fresh = () => newProgramState('beginner', day(0))
 
-  it('two good sessions in a row → level up', () => {
-    let s = fresh()
-    let r = rate(s, 'easy', day(1))
-    expect(r.outcome.change).toBe('counting')
-    expect(r.state.level).toBe(0)
-    r = rate(r.state, 'right', day(1, 18))
+  it('a clean, complete session → the next one steps up one variable', () => {
+    let r = rate(fresh(), 'easy', day(1))
     expect(r.outcome.change).toBe('up')
     expect(r.outcome.variable).toBe('holdSeconds')
     expect(r.state.level).toBe(1)
-    expect(r.state.goodStreak).toBe(0)
-    s = r.state
-    expect(s.lastProgressionAt).toBe(day(1, 18))
+    expect(r.state.lastProgressionAt).toBe(day(1))
+    r = rate(r.state, 'right', day(1, 18))
+    expect(r.outcome.change).toBe('up')
+    expect(r.state.level).toBe(2)
   })
 
-  it('hard → repeat the level and reset the streak', () => {
-    let r = rate(fresh(), 'easy', day(1))
-    r = rate(r.state, 'hard', day(2))
+  it('hard → hold steady at the same prescription', () => {
+    let r = rate(fresh(), 'hard', day(1))
     expect(r.outcome.change).toBe('repeat')
-    expect(r.state.goodStreak).toBe(0)
-    r = rate(r.state, 'easy', day(3))
-    expect(r.state.level).toBe(0) // streak restarted, needs two again
+    expect(r.state.level).toBe(0)
+    r = rate(r.state, 'right', day(2))
+    expect(r.state.level).toBe(1)
   })
 
-  it("couldn't finish → step back one level", () => {
+  it('partial session → hold steady, even if it felt easy', () => {
+    const r = rate({ ...fresh(), level: 3 }, 'easy', day(1), false, false)
+    expect(r.outcome.change).toBe('partial')
+    expect(r.state.level).toBe(3)
+    expect(r.state.lastChange?.recovery).toBeFalsy()
+  })
+
+  it('fatigue → step back one level and make the next session a recovery session', () => {
     const s = { ...fresh(), level: 4 }
     const r = rate(s, 'failed', day(1))
     expect(r.outcome.change).toBe('down')
+    expect(r.outcome.recovery).toBe(true)
     expect(r.state.level).toBe(3)
+    const normal = planSession(beginner, { ...s, level: 3 }, new Date(day(2)))
+    const recovery = planSession(beginner, r.state, new Date(day(2)))
+    expect(recovery.recovery).toBe(true)
+    expect(recovery.workout.contractions).toBeLessThan(normal.workout.contractions)
+    expect(recovery.params.relaxReps).toBe(normal.params.relaxReps + TRAINING.recoveryExtraRelaxReps)
+  })
+
+  it('a clean recovery session clears recovery without stepping up; the next clean one progresses', () => {
+    let r = rate({ ...fresh(), level: 4 }, 'failed', day(1))
+    r = rate(r.state, 'easy', day(2))
+    expect(r.outcome.change).toBe('repeat')
+    expect(r.state.level).toBe(3)
+    expect(planSession(beginner, r.state, new Date(day(3))).recovery).toBe(false)
+    r = rate(r.state, 'easy', day(3))
+    expect(r.state.level).toBe(4)
   })
 
   it('discomfort → step back even if rated easy', () => {

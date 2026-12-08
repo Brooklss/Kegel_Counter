@@ -10,8 +10,8 @@ describe('evalNum', () => {
   it('handles literals, params, multipliers and clamps', () => {
     const p = beginner.base
     expect(evalNum(5, p)).toBe(5)
-    expect(evalNum({ param: 'holdSeconds' }, p)).toBe(3)
-    expect(evalNum({ param: 'holdSeconds', mulParam: 'restRatio' }, p)).toBe(6)
+    expect(evalNum({ param: 'holdSeconds' }, p)).toBe(5)
+    expect(evalNum({ param: 'holdSeconds', mulParam: 'restRatio' }, p)).toBe(7.5)
     expect(evalNum({ param: 'reps', mul: 0.34, min: 2, round: true }, p)).toBe(2)
     expect(evalNum({ seq: true, max: 4 }, p, 9)).toBe(4)
   })

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { newProgramState } from '@/domain/engine'
-import type { BaselineTest, ProgramDef, ProgramState, SessionLog, SymptomLog } from '@/domain/types'
+import type { BaselineTest, ProgramDef, ProgramState, SessionLog } from '@/domain/types'
 import { platform } from '@/platform'
 
 // Local-first app state. The device is always the source of truth for the UI;
@@ -28,8 +28,6 @@ export interface Settings {
   volume: number
   /** Let the engine change your level from your ratings. Off = you set the level yourself. */
   autoProgress: boolean
-  /** Optional extra journal metric; empty string = off. */
-  customMetric: string
   remindersEnabled: boolean
   pushEnabled: boolean
   reminders: Reminder[]
@@ -44,19 +42,28 @@ export interface AppState {
   customPrograms: ProgramDef[]
   sessions: SessionLog[]
   baselines: BaselineTest[]
-  symptoms: SymptomLog[]
   /** achievement id → ISO time earned */
   achievements: Record<string, string>
   rhythmBest: number
   /** Set when repeated discomfort triggered the physiotherapist note. */
   safetyNoticeAt?: string
   safetyDismissedAt?: string
-  /** Supabase user id the local data belongs to (undefined = guest). */
+  /** Supabase user id the local data belongs to (undefined = guest). Set after the first successful sync for that account. */
   userId?: string
+  /** Last signed-in account, cached so the account badge works offline and on cold start. */
+  account?: CachedAccount
   lastSyncAt?: string
   /** Bumped on any change that should be pushed to the server. */
   dirtyAt?: string
   settingsUpdatedAt?: string
+}
+
+export interface CachedAccount {
+  id: string
+  email?: string
+  name?: string
+  avatarUrl?: string
+  provider: string
 }
 
 export const DEFAULT_REMINDERS: Reminder[] = [
@@ -78,7 +85,6 @@ export function defaultState(): AppState {
       voice: false,
       volume: 0.6,
       autoProgress: true,
-      customMetric: '',
       remindersEnabled: true,
       pushEnabled: false,
       reminders: DEFAULT_REMINDERS,
@@ -87,7 +93,6 @@ export function defaultState(): AppState {
     customPrograms: [],
     sessions: [],
     baselines: [],
-    symptoms: [],
     achievements: {},
     rhythmBest: 0,
   }
@@ -129,7 +134,12 @@ export const store = {
       const saved = await platform.storage.get<AppState>(KEY)
       if (saved?.version === 1) {
         const d = defaultState()
-        state = { ...d, ...saved, settings: { ...d.settings, ...saved.settings } }
+        // Drop data from removed features (the symptom journal) so it isn't carried around or exported.
+        const { symptoms: _symptoms, ...rest } = saved as AppState & { symptoms?: unknown }
+        const { customMetric: _metric, ...settings } = (saved.settings ?? {}) as Settings & { customMetric?: unknown }
+        state = { ...d, ...rest, settings: { ...d.settings, ...settings } }
+        // The postpartum program was retired; move anyone on it to Foundations at the same level.
+        if (state.program.programId === 'postpartum') state = { ...state, program: { ...state.program, programId: 'beginner' } }
       }
     } catch (e) {
       console.warn('Could not load saved data', e)

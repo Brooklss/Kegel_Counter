@@ -1,3 +1,4 @@
+import { AccountBadge } from '@/components/AccountBadge'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router'
 import { AchievementGlyph, ACHIEVEMENT_BY_ID } from '@/components/AchievementBadge'
@@ -10,7 +11,10 @@ export function SummaryView({ result, rate, onDone }: { result: PlayerResult; ra
   const fmtMin = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto w-full max-w-md px-5 pt-safe pb-safe flex flex-col min-h-dvh">
-      <div className="pt-10 pb-6 text-center">
+      <div className="flex justify-end pt-3 -mx-2">
+        <AccountBadge />
+      </div>
+      <div className="pt-2 pb-6 text-center">
         <div className="mx-auto mb-6 size-20 rounded-full bg-accent-gradient opacity-90 blur-[1px] shadow-[0_0_60px_-10px_var(--accent-b)]" />
         <h1 className="font-display text-[2.2rem] leading-tight">Well done</h1>
         <p className="text-ink-2 mt-2">{describeChange(rate.outcome)}</p>
@@ -26,17 +30,17 @@ export function SummaryView({ result, rate, onDone }: { result: PlayerResult; ra
         <Card className="mt-4 border-warn/40">
           <h2 className="font-medium">You've flagged discomfort twice this week</h2>
           <p className="text-sm text-ink-2 mt-1.5">
-            That's worth checking with a pelvic-floor physiotherapist. Discomfort can mean the muscles are tight rather than weak, and more squeezing can make that
-            worse.
+            That's worth checking with a doctor or a men's pelvic-health physiotherapist. Discomfort can mean the muscles are tight rather than weak, and more
+            squeezing can make that worse.
             {rate.switchedTo && (
               <>
                 {' '}
-                We've switched you to <strong className="text-ink">{rate.switchedTo.name}</strong>, which focuses on relaxation, in the meantime.
+                We've switched you to <strong className="text-ink">{rate.switchedTo.name}</strong>, which focuses on reverse Kegels and relaxation, in the meantime.
               </>
             )}
           </p>
           <Link to="/report/physio" className="inline-block mt-3 text-sm text-accent underline underline-offset-4">
-            Prepare a report for your physio
+            Prepare a report for your doctor or physio
           </Link>
         </Card>
       )}

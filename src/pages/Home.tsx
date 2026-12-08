@@ -1,12 +1,13 @@
 import { motion } from 'framer-motion'
 import { Link, useNavigate } from 'react-router'
-import { useAppName } from '@/app/effects'
+import { AccountBadge } from '@/components/AccountBadge'
 import { Badge, Button, Card, CountUp, Icon, Page, SectionTitle } from '@/components/ui'
 import { currentPlan, dismissSafetyNotice, getProgram, safetyNoticeActive } from '@/data/actions'
 import { useAppState } from '@/data/store'
 import { formatVariable, nextStep, retestDue, VARIABLE_LABEL } from '@/domain/engine'
 import { dueReminder } from '@/domain/reminders'
 import { computeStreak, dailySeries, dayKey, startOfWeek, addDays, workouts } from '@/domain/stats'
+import type { ProgramState } from '@/domain/types'
 import { cx } from '@/lib/cx'
 import { TRAINING } from '@/config/training'
 
@@ -21,7 +22,6 @@ function greeting(d = new Date()) {
 export default function HomePage() {
   const state = useAppState()
   const navigate = useNavigate()
-  const appName = useAppName()
   const plan = currentPlan(state)
   const program = getProgram(state.program.programId, state)
   const streak = computeStreak(state.sessions)
@@ -47,7 +47,7 @@ export default function HomePage() {
             {todays.length >= target ? 'All done today' : todays.length > 0 ? 'Keep it going' : 'Ready when you are'}
           </h1>
         </div>
-        <span className="text-xs tracking-[0.2em] uppercase text-ink-3 pt-2">{appName}</span>
+        <AccountBadge className="mt-1" />
       </header>
 
       {safetyNoticeActive(state) && (
@@ -55,14 +55,14 @@ export default function HomePage() {
           <div className="flex gap-3">
             <Icon name="heart" className="text-warn shrink-0 mt-0.5" />
             <div>
-              <p className="font-medium">Consider seeing a pelvic-floor physiotherapist</p>
+              <p className="font-medium">Consider seeing a doctor or pelvic-health physio</p>
               <p className="text-sm text-ink-2 mt-1">
-                You've reported discomfort more than once this week. We've moved you to gentler relaxation work. A specialist can check whether the muscles need
-                strengthening or releasing.
+                You've reported discomfort more than once this week. We've moved you to the Reset program (reverse Kegels and breathing). A specialist can check
+                whether the muscles need strengthening or releasing.
               </p>
               <div className="flex gap-4 mt-3 text-sm">
                 <Link to="/report/physio" className="text-accent underline underline-offset-4">
-                  Physio report
+                  Clinician report
                 </Link>
                 <button type="button" className="text-ink-3" onClick={dismissSafetyNotice}>
                   Dismiss
@@ -88,12 +88,14 @@ export default function HomePage() {
         <div className="relative">
           <div className="flex flex-wrap gap-2">
             <Badge tone="accent">Level {plan.level + 1}</Badge>
-            {plan.deload && <Badge tone="warn">Deload week</Badge>}
+            {plan.recovery ? <Badge tone="warn">Recovery session</Badge> : plan.deload && <Badge tone="warn">Deload week</Badge>}
           </div>
           <h2 className="font-display text-[1.75rem] mt-3 leading-tight">{state.settings.discreet ? 'Daily session' : program.name}</h2>
           <p className="text-ink-2 text-sm mt-1">
-            {mins} min · {formatVariable('holdSeconds', plan.params.holdSeconds)} holds · {plan.params.flicks} quick flicks
+            {mins} min · {formatVariable('holdSeconds', plan.params.holdSeconds)} rigidity holds · {plan.params.flicks} control flicks ·{' '}
+            {plan.workout.contractions} contractions
           </p>
+          {lastSessionNote(state.program.lastChange, plan.recovery) && <p className="text-xs text-ink-3 mt-2">{lastSessionNote(state.program.lastChange, plan.recovery)}</p>}
           <div className="flex items-center gap-1.5 mt-5" aria-label={`${todays.length} of ${target} sessions done today`}>
             {Array.from({ length: target }, (_, i) => (
               <span key={i} className={cx('h-1.5 flex-1 rounded-full', i < todays.length ? 'bg-accent-gradient' : 'bg-line')} />
@@ -147,7 +149,7 @@ export default function HomePage() {
           <p className="text-sm text-ink-2">
             Next level: <span className="text-ink">{VARIABLE_LABEL[next.variable].toLowerCase()}</span> {formatVariable(next.variable, next.from)} →{' '}
             {formatVariable(next.variable, next.to)}
-            {state.settings.autoProgress ? ` after ${toGo} more good session${toGo === 1 ? '' : 's'}.` : '.'}
+            {state.settings.autoProgress ? (toGo === 1 ? ' after your next clean, complete session.' : ` after ${toGo} more clean sessions.`) : '.'}
           </p>
         </Card>
       )}
@@ -156,13 +158,28 @@ export default function HomePage() {
       <div className="grid grid-cols-2 gap-3">
         {showRetest && <QuickLink to="/baseline" icon="target" title="Re-test" body="4 weeks since your last baseline" highlight />}
         <QuickLink to="/rhythm" icon="waves" title="Rhythm" body="Follow the line, test your timing" />
-        <QuickLink to="/journal" icon="journal" title="Journal" body={state.symptoms.some((s) => s.date === today) ? 'Logged today' : 'How was today?'} />
         <QuickLink to="/reports" icon="file" title="Reports" body="Weekly and monthly summaries" />
         <QuickLink to="/achievements" icon="trophy" title="Milestones" body={`${Object.keys(state.achievements).length} earned`} />
         {!showRetest && <QuickLink to="/baseline" icon="target" title="Baseline test" body="Measure your hold and speed" />}
       </div>
     </Page>
   )
+}
+
+/** One line explaining how today's prescription follows from the last session. */
+function lastSessionNote(change: ProgramState['lastChange'], recovery: boolean): string | null {
+  if (recovery) return 'Lighter recovery session with extra reverse Kegels, because your last session reported fatigue or discomfort.'
+  if (!change) return null
+  switch (change.kind) {
+    case 'up':
+      return change.variable ? `Stepped up from your last session: ${VARIABLE_LABEL[change.variable].toLowerCase()}.` : 'Stepped up from your last session.'
+    case 'down':
+      return 'Eased back one level after your last session.'
+    case 'repeat':
+      return 'Same prescription as your last session, to make every rep clean.'
+    default:
+      return null
+  }
 }
 
 function QuickLink({ to, icon, title, body, highlight }: { to: string; icon: Parameters<typeof Icon>[0]['name']; title: string; body: string; highlight?: boolean }) {

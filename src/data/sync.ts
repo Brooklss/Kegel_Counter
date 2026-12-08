@@ -1,15 +1,24 @@
 import { useSyncExternalStore } from 'react'
-import type { BaselineTest, ProgramDef, Rating, SessionLog, SetLog, SymptomLog } from '@/domain/types'
+import type { BaselineTest, ProgramDef, Rating, SessionLog, SetLog } from '@/domain/types'
 import { platform } from '@/platform'
 import { defaultState, store, type AppState } from './store'
 import { supabase } from './supabase'
 
 // Local-first sync. Every write lands in IndexedDB first (so workouts work
-// offline); when the user is signed in, this pushes anything changed since the
-// last sync and pulls rows from other devices. Last write wins per row.
+// offline, and the unsynced rows ARE the offline queue: each row carries
+// `syncedAt`). When the user is signed in, a sync first pulls the account's
+// rows (last write wins per row), then pushes whatever is newer locally.
 //
-// First sign-in on a device with guest data = merge: the guest rows are
-// uploaded into the account, then the account's rows are pulled down.
+// Pulling first matters: on a new device the local state is a blank guest, and
+// pushing it first would overwrite a returning user's profile and level.
+//
+// First sign-in on a device with guest data = merge: guest workouts are kept and
+// uploaded into the account; the account's profile and program win unless the
+// guest has trained more recently.
+//
+// Triggers: sign-in, coming back online, the app becoming visible again, a few
+// seconds after any local change, every few minutes while open, and retries
+// with backoff after a failure.
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error' | 'offline'
 let status: SyncStatus = supabase ? 'idle' : 'off'
@@ -36,6 +45,22 @@ const needsPush = (r: { updatedAt: string; syncedAt?: string }) => !r.syncedAt |
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 let running: Promise<void> | null = null
+let failures = 0
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Retry after a failed sync: 15 s, 30 s, 1 min … up to 5 min. Coming online retries immediately. */
+function scheduleRetry() {
+  clearTimeout(retryTimer)
+  const delay = Math.min(5 * 60_000, 15_000 * 2 ** Math.max(0, failures - 1))
+  retryTimer = setTimeout(() => void syncNow(), delay)
+}
+
+/** Local changes not yet in the cloud: unsynced workouts and baseline tests, plus settings/progress edits. */
+export function pendingChanges(s: AppState = store.get()): { workouts: number; other: boolean } {
+  const workouts = s.sessions.filter(needsPush).length + s.baselines.filter(needsPush).length
+  const other = !!s.dirtyAt && (!s.lastSyncAt || s.dirtyAt > s.lastSyncAt)
+  return { workouts, other }
+}
 
 export function syncNow(): Promise<void> {
   if (!supabase) return Promise.resolve()
@@ -51,18 +76,22 @@ async function doSync() {
   if (!user) return setStatus('idle')
   setStatus('syncing')
   try {
-    // Local data belongs to a different account: start clean for this one.
+    // Local data belongs to a different account: start clean for this one (keep device settings).
     if (store.get().userId && store.get().userId !== user.id) {
       const fresh = defaultState()
-      store.set(() => ({ ...fresh, onboarded: true, userId: user.id }), { dirty: false })
+      store.set((s) => ({ ...fresh, settings: s.settings, account: s.account }), { dirty: false })
     }
+    const firstLink = store.get().userId !== user.id
+    await pull(user.id, firstLink)
     await push(user.id)
-    await pull(user.id)
     store.set((s) => ({ ...s, userId: user.id, lastSyncAt: new Date().toISOString() }), { dirty: false })
+    failures = 0
     setStatus('idle')
   } catch (e) {
     console.warn('Sync failed', e)
-    setStatus('error', e instanceof Error ? e.message : String(e))
+    failures++
+    setStatus(navigator.onLine ? 'error' : 'offline', e instanceof Error ? e.message : String(e))
+    scheduleRetry()
   }
 }
 
@@ -117,26 +146,6 @@ async function push(userId: string) {
       ),
     )
 
-  const symptoms = s.symptoms.filter(needsPush)
-  if (symptoms.length)
-    check(
-      await sb.from('symptom_logs').upsert(
-        symptoms.map((x) => ({
-          id: x.id,
-          user_id: userId,
-          date: x.date,
-          leaks: x.leaks,
-          urgency: x.urgency,
-          confidence: x.confidence,
-          custom: x.custom ?? null,
-          custom_name: s.settings.customMetric || null,
-          note: x.note ?? null,
-          updated_at: x.updatedAt,
-        })),
-        { onConflict: 'user_id,date' },
-      ),
-    )
-
   const ach = Object.entries(s.achievements)
   if (ach.length) check(await sb.from('achievements').upsert(ach.map(([id, at]) => ({ user_id: userId, achievement_id: id, earned_at: at }))))
 
@@ -174,13 +183,12 @@ async function push(userId: string) {
   }
 
   // Mark what we pushed.
-  const pushed = new Set([...sessions, ...baselines, ...symptoms].map((x) => x.id))
+  const pushed = new Set([...sessions, ...baselines].map((x) => x.id))
   store.set(
     (st) => ({
       ...st,
       sessions: st.sessions.map((x) => (pushed.has(x.id) ? { ...x, syncedAt: now } : x)),
       baselines: st.baselines.map((x) => (pushed.has(x.id) ? { ...x, syncedAt: now } : x)),
-      symptoms: st.symptoms.map((x) => (pushed.has(x.id) ? { ...x, syncedAt: now } : x)),
     }),
     { dirty: false },
   )
@@ -188,14 +196,13 @@ async function push(userId: string) {
 
 type Row = Record<string, unknown>
 
-async function pull(userId: string) {
+async function pull(userId: string, firstLink: boolean) {
   const sb = supabase!
-  const [profile, programState, sessions, baselines, symptoms, achievements, programs] = await Promise.all([
+  const [profile, programState, sessions, baselines, achievements, programs] = await Promise.all([
     sb.from('profiles').select('*').eq('id', userId).maybeSingle(),
     sb.from('user_program_state').select('*').eq('user_id', userId).maybeSingle(),
     sb.from('sessions').select('*, session_sets(*)').eq('user_id', userId),
     sb.from('baseline_tests').select('*').eq('user_id', userId),
-    sb.from('symptom_logs').select('*').eq('user_id', userId),
     sb.from('achievements').select('*').eq('user_id', userId),
     sb.from('programs').select('*').eq('owner_id', userId),
   ])
@@ -205,7 +212,9 @@ async function pull(userId: string) {
     (s) => {
       let next: AppState = { ...s }
       const p = check<Row | null>(profile)
-      if (p && (!s.settingsUpdatedAt || String(p.updated_at) > s.settingsUpdatedAt)) {
+      // An account that has never saved settings has an empty settings object: don't let it override this device's.
+      const hasRemoteSettings = p && p.settings && Object.keys(p.settings as object).length > 0
+      if (hasRemoteSettings && (!s.settingsUpdatedAt || String(p.updated_at) > s.settingsUpdatedAt)) {
         next.settings = { ...s.settings, ...(p.settings as object) }
         next.settingsUpdatedAt = String(p.updated_at)
       }
@@ -214,7 +223,10 @@ async function pull(userId: string) {
 
       const ps = check<Row | null>(programState)
       const localStamp = s.program.lastChange?.at ?? s.program.startedAt
-      if (ps && String(ps.updated_at) > localStamp) {
+      // On the first sync for this account, a device that hasn't trained yet always takes the account's program
+      // (a fresh guest's startedAt is "now", which would otherwise look newer than the real progress).
+      const localUntrained = !s.program.lastChange && !s.sessions.some((x) => x.kind !== 'rhythm')
+      if (ps && (String(ps.updated_at) > localStamp || (firstLink && localUntrained))) {
         next.program = {
           programId: String(ps.program_id),
           level: Number(ps.level),
@@ -227,6 +239,8 @@ async function pull(userId: string) {
       }
 
       next.sessions = mergeById(s.sessions, check<Row[]>(sessions).map(sessionFromRow), now)
+      // A returning user with training history never sees first-time onboarding again.
+      if (next.sessions.some((x) => x.kind !== 'rhythm')) next.onboarded = true
       next.baselines = mergeById(
         s.baselines,
         check<Row[]>(baselines).map(
@@ -240,22 +254,6 @@ async function pull(userId: string) {
         ),
         now,
       )
-      next.symptoms = mergeById(
-        s.symptoms,
-        check<Row[]>(symptoms).map(
-          (r): SymptomLog => ({
-            id: String(r.id),
-            date: String(r.date),
-            leaks: Number(r.leaks),
-            urgency: Number(r.urgency),
-            confidence: Number(r.confidence),
-            custom: r.custom == null ? undefined : Number(r.custom),
-            note: (r.note as string) ?? undefined,
-            updatedAt: String(r.updated_at),
-          }),
-        ),
-        now,
-      ).sort((a, b) => a.date.localeCompare(b.date))
       next.achievements = { ...Object.fromEntries(check<Row[]>(achievements).map((r) => [String(r.achievement_id), String(r.earned_at)])), ...s.achievements }
       const remotePrograms = check<Row[]>(programs).map((r) => r.definition as ProgramDef)
       next.customPrograms = [...s.customPrograms, ...remotePrograms.filter((rp) => !s.customPrograms.some((lp) => lp.id === rp.id))]
@@ -351,7 +349,10 @@ function sessionFromRow(r: Row): SessionLog {
   }
 }
 
-/** Wire up automatic syncing: on sign-in, when back online, and shortly after local changes. */
+const PERIODIC_MS = 5 * 60_000
+const VISIBLE_MIN_GAP_MS = 30_000
+
+/** Wire up automatic syncing (see the triggers at the top of this file). */
 export function startAutoSync() {
   if (!supabase) return () => {}
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -364,17 +365,32 @@ export function startAutoSync() {
     clearTimeout(timer)
     timer = setTimeout(() => void syncNow(), 2500)
   })
-  const online = () => void syncNow()
+  const online = () => {
+    failures = 0
+    void syncNow()
+  }
   const offline = () => setStatus('offline')
+  const visible = () => {
+    if (document.visibilityState !== 'visible') return
+    const last = store.get().lastSyncAt
+    const { workouts, other } = pendingChanges()
+    if (workouts || other || !last || Date.now() - new Date(last).getTime() > VISIBLE_MIN_GAP_MS) void syncNow()
+  }
+  const periodic = setInterval(() => document.visibilityState === 'visible' && void syncNow(), PERIODIC_MS)
   window.addEventListener('online', online)
   window.addEventListener('offline', offline)
+  document.addEventListener('visibilitychange', visible)
+  if (!navigator.onLine) setStatus('offline')
   void syncNow()
   return () => {
     unsubAuth()
     unsubStore()
     clearTimeout(timer)
+    clearTimeout(retryTimer)
+    clearInterval(periodic)
     window.removeEventListener('online', online)
     window.removeEventListener('offline', offline)
+    document.removeEventListener('visibilitychange', visible)
   }
 }
 

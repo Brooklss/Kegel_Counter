@@ -2,8 +2,7 @@ import { TRAINING } from '@/config/training'
 import { newlyEarned } from '@/domain/achievements'
 import { applyRating, maxLevel, newProgramState, planSession, startingLevel, type RatingOutcome } from '@/domain/engine'
 import { ensureRelaxation, PROGRAMS, PROGRAM_BY_ID } from '@/domain/programs'
-import { dayKey } from '@/domain/stats'
-import type { BaselineTest, ProgramDef, ProgramId, Rating, SessionLog, SymptomLog } from '@/domain/types'
+import type { BaselineTest, ProgramDef, ProgramId, Rating, SessionLog } from '@/domain/types'
 import { store, uid, type AppState, type Settings } from './store'
 
 const nowIso = () => new Date().toISOString()
@@ -105,6 +104,7 @@ export function rateSession(sessionId: string, rating: Rating, discomfort: boole
   const { state: nextProgram, outcome } = applyRating(program, s.program, {
     rating,
     discomfort,
+    completed: session?.completed ?? true,
     at,
     adaptive: s.settings.autoProgress && sameProgram,
   })
@@ -137,7 +137,7 @@ export function safetyNoticeActive(s: AppState = store.get()): boolean {
   return !!s.safetyNoticeAt && (!s.safetyDismissedAt || s.safetyDismissedAt < s.safetyNoticeAt)
 }
 
-// ── Baseline, journal, rhythm ──────────────────────────────────────────────
+// ── Baseline, rhythm ──────────────────────────────────────────────
 
 export function addBaseline(test: Omit<BaselineTest, 'id' | 'takenAt' | 'updatedAt'>, applyToLevel: boolean): BaselineTest {
   const at = nowIso()
@@ -152,19 +152,6 @@ export function addBaseline(test: Omit<BaselineTest, 'id' | 'takenAt' | 'updated
   })
   checkAchievements()
   return entry
-}
-
-export function saveSymptoms(entry: Omit<SymptomLog, 'id' | 'updatedAt'>) {
-  store.set((s) => {
-    const existing = s.symptoms.find((x) => x.date === entry.date)
-    const log: SymptomLog = { id: existing?.id ?? uid(), ...entry, updatedAt: nowIso() }
-    return { ...s, symptoms: [...s.symptoms.filter((x) => x.date !== entry.date), log].sort((a, b) => a.date.localeCompare(b.date)) }
-  })
-  checkAchievements()
-}
-
-export function todaysSymptoms(s: AppState = store.get()): SymptomLog | undefined {
-  return s.symptoms.find((x) => x.date === dayKey(new Date()))
 }
 
 export function recordRhythm(score: number, durationSeconds: number, tensionSeconds: number): string[] {
@@ -203,7 +190,7 @@ export function recordRhythm(score: number, durationSeconds: number, tensionSeco
 
 export function checkAchievements(): string[] {
   const s = store.get()
-  const fresh = newlyEarned({ sessions: s.sessions, baselines: s.baselines, symptoms: s.symptoms, rhythmBest: s.rhythmBest }, s.achievements)
+  const fresh = newlyEarned({ sessions: s.sessions, baselines: s.baselines, rhythmBest: s.rhythmBest }, s.achievements)
   if (fresh.length) {
     const at = nowIso()
     store.set((st) => ({ ...st, achievements: { ...st.achievements, ...Object.fromEntries(fresh.map((id) => [id, at])) } }))
@@ -214,7 +201,7 @@ export function checkAchievements(): string[] {
 // ── Data export / import ───────────────────────────────────────────────────
 
 export function exportJson(): string {
-  const { userId: _u, lastSyncAt: _l, dirtyAt: _d, ...rest } = store.get()
+  const { userId: _u, lastSyncAt: _l, dirtyAt: _d, account: _a, ...rest } = store.get()
   return JSON.stringify({ app: 'floor', exportedAt: nowIso(), ...rest }, null, 2)
 }
 
@@ -226,6 +213,7 @@ export function importJson(text: string) {
     ...data,
     settings: { ...s.settings, ...data.settings },
     userId: s.userId,
+    account: s.account,
   }))
 }
 

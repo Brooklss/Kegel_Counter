@@ -6,7 +6,7 @@ import { Button, Card, Icon, IconButton, Page, PageHeader, SectionTitle, Segment
 import { currentPlan, exportJson, getProgram } from '@/data/actions'
 import { useAppState } from '@/data/store'
 import { formatVariable, nextStep, VARIABLE_LABEL } from '@/domain/engine'
-import { buildReport, sessionsCsv, symptomsCsv, type PeriodStats, type ReportKind } from '@/domain/report'
+import { buildReport, sessionsCsv, type ReportKind } from '@/domain/report'
 import { addDays } from '@/domain/stats'
 import { downloadText, downloadUrl, fileDate } from '@/lib/download'
 
@@ -26,7 +26,7 @@ export default function ReportsPage() {
 
   const now = new Date()
   const ref = kind === 'week' ? addDays(now, offset * 7) : new Date(now.getFullYear(), now.getMonth() + offset, 15)
-  const report = buildReport(kind, ref, { sessions: state.sessions, symptoms: state.symptoms, nextGoal })
+  const report = buildReport(kind, ref, { sessions: state.sessions, nextGoal })
 
   const saveImage = async () => {
     if (!card.current) return
@@ -80,10 +80,9 @@ export default function ReportsPage() {
             <Metric label="Consistency" value={report.stats.consistency} prev={report.previous.consistency} unit="%" />
             <Metric label="Under tension" value={report.stats.tensionMinutes} prev={report.previous.tensionMinutes} unit="min" />
             <Metric label="Longest hold" value={report.stats.longestHold} prev={report.previous.longestHold} unit="s" />
-            <Metric label="Quick flicks" value={report.stats.flicks} prev={report.previous.flicks} />
+            <Metric label="Control flicks" value={report.stats.flicks} prev={report.previous.flicks} />
             <Metric label="Active days" value={report.stats.activeDays} prev={report.previous.activeDays} />
           </div>
-          {(report.stats.leaks != null || report.stats.confidence != null) && <SymptomRow s={report.stats} p={report.previous} />}
           <div className="mt-6 grid gap-4">
             <Section title="What improved" items={report.improved} empty={report.stats.sessions ? 'Steady. Consistency is what counts.' : 'No sessions in this period.'} />
             {report.watch.length > 0 && <Section title="Keep an eye on" items={report.watch} />}
@@ -105,25 +104,22 @@ export default function ReportsPage() {
       </div>
 
       <div className="no-print">
-        <SectionTitle>For your physiotherapist</SectionTitle>
+        <SectionTitle>For your doctor or physio</SectionTitle>
         <Link to="/report/physio" className="block">
           <Card className="flex items-center gap-4 hover:bg-surface-2 transition-colors">
             <Icon name="heart" className="text-accent shrink-0" />
             <div className="flex-1">
               <div className="font-medium">Printable clinical summary</div>
-              <div className="text-sm text-ink-3">8 weeks of training, baseline tests, symptoms and discomfort notes.</div>
+              <div className="text-sm text-ink-3">8 weeks of training, baseline tests, effort ratings and discomfort notes.</div>
             </div>
             <Icon name="chevronRight" className="text-ink-3" />
           </Card>
         </Link>
 
         <SectionTitle>Your data</SectionTitle>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <Button variant="secondary" size="sm" onClick={() => downloadText(`floor-sessions-${fileDate()}.csv`, sessionsCsv(state.sessions), 'text/csv')}>
             Sessions CSV
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => downloadText(`floor-journal-${fileDate()}.csv`, symptomsCsv(state.symptoms, state.settings.customMetric), 'text/csv')}>
-            Journal CSV
           </Button>
           <Button variant="secondary" size="sm" onClick={() => downloadText(`floor-export-${fileDate()}.json`, exportJson(), 'application/json')}>
             All (JSON)
@@ -148,27 +144,6 @@ function Metric({ label, value, prev, unit }: { label: string; value: number; pr
           {d > 0 ? '▲' : '▼'} {Math.abs(d)}
         </div>
       )}
-    </div>
-  )
-}
-
-function SymptomRow({ s, p }: { s: PeriodStats; p: PeriodStats }) {
-  const item = (label: string, v: number | null, pv: number | null) =>
-    v == null ? null : (
-      <div>
-        <div className="text-xs text-ink-3">{label}</div>
-        <div className="tabular text-ink">
-          {v.toFixed(1)}
-          <span className="text-ink-3 text-xs">/10</span>
-          {pv != null && <span className="text-xs text-ink-3 ml-1">(was {pv.toFixed(1)})</span>}
-        </div>
-      </div>
-    )
-  return (
-    <div className="grid grid-cols-3 gap-4 mt-5 pt-5 border-t border-line">
-      {item('Leaks', s.leaks, p.leaks)}
-      {item('Urgency', s.urgency, p.urgency)}
-      {item('Confidence', s.confidence, p.confidence)}
     </div>
   )
 }

@@ -16,10 +16,12 @@ export interface AuthAdapter {
   readonly available: boolean
   /** Button label for the primary sign-in method. */
   readonly methodLabel: string
+  /** The signed-in user, or null for a guest. Throws when the auth server can't be reached (e.g. offline), so callers can keep a cached account. */
   getUser(): Promise<AuthUser | null>
   signIn(): Promise<void>
   signOut(): Promise<void>
-  onChange(cb: (user: AuthUser | null) => void): () => void
+  /** `signedOut` is true only for an explicit sign-out (not for a session that merely couldn't be refreshed). */
+  onChange(cb: (user: AuthUser | null, signedOut: boolean) => void): () => void
 }
 
 export interface HapticsAdapter {

@@ -1,10 +1,9 @@
-import type { BaselineTest, SessionLog, SymptomLog } from './types'
+import type { BaselineTest, SessionLog } from './types'
 import { computeStreak, startOfWeek, totalsByDay, addDays, dayKey, workouts } from './stats'
 
 export interface AchievementContext {
   sessions: SessionLog[]
   baselines: BaselineTest[]
-  symptoms: SymptomLog[]
   rhythmBest: number
   today?: Date
 }
@@ -41,7 +40,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'sessions-100', title: 'Century', description: 'One hundred sessions.', glyph: 'spark', earned: (c) => workouts(c.sessions).length >= 100 },
   { id: 'tension-30', title: 'Half an hour', description: '30 minutes total time under tension.', glyph: 'wave', earned: (c) => tensionMinutes(c.sessions) >= 30 },
   { id: 'tension-300', title: 'Five hours', description: '5 hours total time under tension.', glyph: 'wave', earned: (c) => tensionMinutes(c.sessions) >= 300 },
-  { id: 'hold-10', title: 'Ten-second hold', description: 'Complete a 10-second hold.', glyph: 'peak', earned: (c) => c.sessions.some((s) => s.longestHoldSeconds >= 10) },
+  { id: 'hold-10', title: 'Ten-second hold', description: 'Complete a 10-second rigidity hold.', glyph: 'peak', earned: (c) => c.sessions.some((s) => s.longestHoldSeconds >= 10) },
   { id: 'baseline', title: 'Baseline set', description: 'Take your first baseline test.', glyph: 'dot', earned: (c) => c.baselines.length >= 1 },
   {
     id: 'stronger',
@@ -57,11 +56,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'let-go',
     title: 'Let it go',
-    description: '50 relaxation reps completed.',
+    description: '50 reverse Kegels completed.',
     glyph: 'wave',
     earned: (c) => c.sessions.flatMap((s) => s.sets).filter((x) => x.exerciseId === 'reverse-kegel').reduce((a, x) => a + x.completedReps, 0) >= 50,
   },
-  { id: 'journal-7', title: 'Reflective', description: 'Seven symptom journal entries.', glyph: 'moon', earned: (c) => c.symptoms.length >= 7 },
+  {
+    id: 'flicks-500',
+    title: 'In control',
+    description: '500 control flicks completed.',
+    glyph: 'spark',
+    earned: (c) => workouts(c.sessions).reduce((a, s) => a + s.flicks, 0) >= 500,
+  },
   { id: 'rhythm-90', title: 'In rhythm', description: 'Score 90% or more in rhythm mode.', glyph: 'spark', earned: (c) => c.rhythmBest >= 90 },
 ]
 

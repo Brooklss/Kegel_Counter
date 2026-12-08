@@ -2,19 +2,26 @@ import type { ExerciseDef, ExerciseId } from './types'
 
 // The exercise library, defined purely as data. The timeline compiler turns
 // these templates + the user's current TrainingParams into timed steps.
+//
+// Focus: men's sexual function. The two muscles that matter most sit at the base
+// of the penis: the bulbocavernosus (squeezes blood into the shaft, drives
+// ejaculation) and the ischiocavernosus (compresses the veins that drain the
+// erection, so it stays rigid). Slow holds train rigidity and endurance; fast
+// flicks train the reflex you use to delay ejaculation; reverse Kegels keep the
+// floor from getting tight and over-reactive.
 // NOTE: this file must only `import type` (the seed script loads it in Node).
 
 export const EXERCISES: ExerciseDef[] = [
   {
     id: 'slow-holds',
-    name: 'Slow holds',
-    summary: 'Squeeze, hold, then fully let go. Builds endurance.',
+    name: 'Rigidity holds',
+    summary: '5–10 second squeezes at the base of the penis. Builds erection firmness and endurance.',
     category: 'endurance',
     counts: 'hold',
     howTo: [
-      'Gently lift and squeeze as if stopping wind.',
-      'Hold steadily while you keep breathing.',
-      'Let go completely, and rest at least as long as you held.',
+      'Squeeze as if stopping urine midstream: the base of the penis tightens and lifts and the testicles rise slightly.',
+      'Hold that squeeze steadily for the full count while you keep breathing. This is the muscle that traps blood in an erection.',
+      'Let go completely, and rest at least as long as you held. Keep your glutes, thighs and abs soft.',
     ],
     rep: [
       { kind: 'contract', seconds: 1.5, intensity: 1, label: 'Squeeze' },
@@ -27,11 +34,15 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'quick-flicks',
-    name: 'Quick flicks',
-    summary: 'One-second squeezes for fast-twitch reflexes.',
+    name: 'Control flicks',
+    summary: 'Fast 1-second squeezes that train the reflex used to hold back ejaculation.',
     category: 'speed',
     counts: 'flick',
-    howTo: ['Squeeze quickly and strongly for one second.', 'Let go fully before the next one.', 'Keep your breathing relaxed throughout.'],
+    howTo: [
+      'Squeeze hard and fast for one second, as if cutting off urine flow instantly.',
+      'Let go fully before the next one. The release is as important as the squeeze.',
+      'Keep your breathing relaxed. Fast-twitch control is what lets you pull back when arousal spikes.',
+    ],
     rep: [
       { kind: 'contract', seconds: 1, intensity: 1, label: 'Flick' },
       { kind: 'release', seconds: 1.5, intensity: 0, label: 'Release' },
@@ -42,14 +53,14 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'elevator',
-    name: 'Elevator',
-    summary: 'Rise floor by floor, then come down with control.',
+    name: 'Arousal elevator',
+    summary: 'Squeeze in graded steps, then lower with control. Teaches you to dial tension up and down.',
     category: 'control',
     counts: 'hold',
     howTo: [
-      'Lift a little to the first floor and pause.',
+      'Tighten a little at the base of the penis to the first floor and pause.',
       'Keep rising one floor at a time to a full squeeze.',
-      'Lower slowly, floor by floor, until fully relaxed.',
+      'Lower slowly, floor by floor, until fully relaxed. This fine control helps you manage arousal during sex.',
     ],
     sequence: {
       kind: 'elevator',
@@ -67,11 +78,11 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'pulses',
-    name: 'Pulses',
-    summary: 'Rhythmic light squeezes at a steady tempo.',
+    name: 'Stamina pulses',
+    summary: 'Light rhythmic squeezes at a steady tempo. Builds stamina without fatigue.',
     category: 'speed',
     counts: 'flick',
-    howTo: ['Follow the beat with short, light squeezes.', 'Release between each pulse.', 'Stay loose in your belly and glutes.'],
+    howTo: ['Follow the beat with short, light squeezes at the base of the penis.', 'Release between each pulse.', 'Stay loose in your belly and glutes. Rhythm over force.'],
     rep: [
       { kind: 'contract', seconds: 0.5, intensity: 0.7, label: 'Pulse' },
       { kind: 'release', seconds: 0.6, intensity: 0, label: 'Pulse' },
@@ -82,14 +93,14 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'reverse-kegel',
-    name: 'Pelvic floor drop',
-    summary: 'Gentle lengthening on the inhale. Relaxation is training too.',
+    name: 'Reverse Kegel',
+    summary: 'Let the floor lengthen and drop on the inhale. Prevents tightness and supports ejaculatory control.',
     category: 'relaxation',
     counts: 'relax',
     howTo: [
-      'Breathe in slowly through your belly.',
-      'Let the pelvic floor soften and gently drop, like the start of a sigh.',
-      'Never push or strain. Just allow.',
+      'Breathe in slowly and deeply through your belly.',
+      'Let the area between your scrotum and anus soften and gently drop, like the start of urinating.',
+      'Never push or strain. A relaxed floor recovers faster and is less likely to trigger early ejaculation.',
     ],
     rep: [
       { kind: 'release', seconds: 5, intensity: -0.6, label: 'Drop', breath: 'in' },
@@ -102,11 +113,15 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'breath-sync',
-    name: 'Breath sync',
-    summary: 'Lift as you breathe out, let go as you breathe in.',
+    name: 'Breath control',
+    summary: 'Lift as you breathe out, drop as you breathe in. The base of arousal control.',
     category: 'coordination',
     counts: 'coordination',
-    howTo: ['Exhale slowly and gently lift.', 'Inhale and let everything soften.', 'Follow the orb. Keep it smooth.'],
+    howTo: [
+      'Exhale slowly and gently lift at the base of the penis.',
+      'Inhale and let everything soften and drop.',
+      'Slow belly breathing calms arousal. Practise it here so it is automatic in bed.',
+    ],
     rep: [
       { kind: 'contract', seconds: 4, intensity: 0.7, label: 'Exhale', breath: 'out' },
       { kind: 'release', seconds: 4, intensity: 0, label: 'Inhale', breath: 'in' },
@@ -117,20 +132,20 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'knack',
-    name: 'The Knack',
-    summary: 'Squeeze just before a cough or sneeze.',
+    name: 'Urge lock',
+    summary: 'A strong squeeze and hold on cue: the move you use to pull back near the point of no return.',
     category: 'coordination',
     counts: 'hold',
     howTo: [
-      'When the cue appears, squeeze first.',
-      'Hold through the cough or sneeze.',
-      'Release fully afterwards. Practise until it is automatic.',
+      'Breathe and stay loose while the cue builds.',
+      'On "Lock", squeeze hard and hold. During sex this is done when arousal climbs too fast.',
+      'Then release fully and breathe out slowly. Practise until it is automatic.',
     ],
     rep: [
-      { kind: 'rest', seconds: 3, intensity: 0, label: 'Get ready' },
+      { kind: 'rest', seconds: 3, intensity: 0, label: 'Build' },
       { kind: 'contract', seconds: 0.8, intensity: 1, label: 'Squeeze' },
-      { kind: 'hold', seconds: 1.5, intensity: 1, label: 'Cough', cue: 'cough' },
-      { kind: 'release', seconds: 3, intensity: 0, label: 'Release' },
+      { kind: 'hold', seconds: 3, intensity: 1, label: 'Lock', cue: 'lock' },
+      { kind: 'release', seconds: 4, intensity: 0, label: 'Release', breath: 'out' },
     ],
     reps: { param: 'reps', mul: 0.5, min: 3, round: true },
     sets: 1,
@@ -138,11 +153,15 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'pyramid',
-    name: 'Pyramid',
-    summary: 'Hold times climb to a peak, then come back down.',
+    name: 'Rigidity pyramid',
+    summary: 'Hold times climb to a peak, then come back down. Builds firmness under fatigue.',
     category: 'endurance',
     counts: 'hold',
-    howTo: ['Each hold is a little longer than the last.', 'After the peak, they get shorter again.', 'Release fully between every hold.'],
+    howTo: [
+      'Each squeeze at the base of the penis is held a little longer than the last.',
+      'After the peak, the holds get shorter again.',
+      'Release fully between every hold.',
+    ],
     sequence: {
       kind: 'pyramid',
       peak: { param: 'holdSeconds' },
@@ -159,11 +178,11 @@ export const EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'endurance-ladder',
-    name: 'Endurance ladder',
-    summary: 'One long, steady hold that grows over the weeks.',
+    name: 'Stamina hold',
+    summary: 'One long, steady sub-maximal hold that grows over the weeks. Builds staying power.',
     category: 'endurance',
     counts: 'hold',
-    howTo: ['Lift to a comfortable, sustainable squeeze (not maximum).', 'Hold steady and keep breathing.', 'Release slowly and rest fully.'],
+    howTo: ['Squeeze to about 70–80%, a level you could hold for a while, not maximum.', 'Hold steady and keep breathing.', 'Release slowly and rest fully.'],
     rep: [
       { kind: 'contract', seconds: 2, intensity: 0.8, label: 'Squeeze' },
       { kind: 'hold', seconds: { param: 'ladderSeconds' }, intensity: 0.8, label: 'Long hold' },

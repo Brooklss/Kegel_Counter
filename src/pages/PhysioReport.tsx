@@ -1,3 +1,4 @@
+import { AccountBadge } from '@/components/AccountBadge'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, Icon, IconButton } from '@/components/ui'
@@ -10,7 +11,7 @@ import { dayKey, parseDay, weekPeriod, workouts } from '@/domain/stats'
 const fmt = (d: Date | string) => (typeof d === 'string' ? parseDay(d) : d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const one = (v: number | null) => (v == null ? '–' : v.toFixed(1))
 
-/** A plain, printable summary to bring to a pelvic-floor physiotherapist. */
+/** A plain, printable summary to bring to a doctor, urologist or pelvic-health physiotherapist. */
 export default function PhysioReportPage() {
   const state = useAppState()
   const navigate = useNavigate()
@@ -21,7 +22,7 @@ export default function PhysioReportPage() {
   const since = all.length ? new Date(all.map((s) => s.startedAt).sort()[0]) : undefined
   const weeks = Array.from({ length: 8 }, (_, i) => {
     const p = weekPeriod(now, -(7 - i))
-    return { start: p.start, ...periodStats(state.sessions, state.symptoms, p, now, since) }
+    return { start: p.start, ...periodStats(state.sessions, p, now, since) }
   })
   const from = weeks[0].start
   const discomfort = all.filter((s) => s.discomfort && new Date(s.startedAt) >= from).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -34,15 +35,18 @@ export default function PhysioReportPage() {
         <IconButton label="Back" onClick={() => navigate(-1)}>
           <Icon name="chevronLeft" />
         </IconButton>
-        <Button size="sm" onClick={() => window.print()}>
-          <Icon name="download" size={16} /> Print / save PDF
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => window.print()}>
+            <Icon name="download" size={16} /> Print / save PDF
+          </Button>
+          <AccountBadge />
+        </div>
       </div>
 
       <article className="print-sheet mx-auto max-w-3xl bg-surface border border-line rounded-[var(--radius-card)] p-6 sm:p-10 mb-10 text-[0.95rem]">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
           <div>
-            <p className="text-xs uppercase tracking-[0.16em] text-ink-3">Pelvic-floor training summary</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-ink-3">Men's pelvic-floor training summary</p>
             <h1 className="font-display text-3xl mt-1">
               {name ? name : <span className="no-print text-ink-3">Your name (optional)</span>}
             </h1>
@@ -73,7 +77,7 @@ export default function PhysioReportPage() {
               <dt className="text-ink-3">Level</dt>
               <dd>
                 {plan.level + 1}
-                {plan.deload ? ' (deload week)' : ''}
+                {plan.recovery ? ' (recovery session)' : plan.deload ? ' (deload week)' : ''}
               </dd>
               <dt className="text-ink-3">Hold / release</dt>
               <dd>
@@ -114,9 +118,9 @@ export default function PhysioReportPage() {
                   <th className="font-medium">Days</th>
                   <th className="font-medium">Tension (min)</th>
                   <th className="font-medium">Longest hold</th>
-                  <th className="font-medium">Leaks</th>
-                  <th className="font-medium">Urgency</th>
-                  <th className="font-medium">Confidence</th>
+                  <th className="font-medium">Control flicks</th>
+                  <th className="font-medium">Completed</th>
+                  <th className="font-medium">Avg effort</th>
                   <th className="font-medium">Discomfort</th>
                 </tr>
               </thead>
@@ -128,16 +132,16 @@ export default function PhysioReportPage() {
                     <td>{w.activeDays}/7</td>
                     <td>{w.tensionMinutes}</td>
                     <td>{w.longestHold ? `${w.longestHold}s` : '–'}</td>
-                    <td>{one(w.leaks)}</td>
-                    <td>{one(w.urgency)}</td>
-                    <td>{one(w.confidence)}</td>
+                    <td>{w.flicks || '–'}</td>
+                    <td>{w.sessions ? `${w.completed}/${w.sessions}` : '–'}</td>
+                    <td>{one(w.avgDifficulty)}</td>
                     <td>{w.discomfort || '–'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-ink-3 mt-2">Symptom scores are weekly averages of self-reported 0–10 ratings (leaks and urgency: higher is worse).</p>
+          <p className="text-xs text-ink-3 mt-2">Avg effort is the mean post-session rating: 1 easy, 2 solid, 3 hard, 4 fatigued. Completed = sessions where every prescribed rep was done.</p>
         </section>
 
         <section className="mt-8">

@@ -1,5 +1,5 @@
 import { consistency, dayKey, inPeriod, monthPeriod, weekPeriod, workouts, type Period } from './stats'
-import type { Rating, SessionLog, SymptomLog } from './types'
+import type { Rating, SessionLog } from './types'
 
 export type ReportKind = 'week' | 'month'
 
@@ -13,9 +13,8 @@ export interface PeriodStats {
   flicks: number
   discomfort: number
   avgDifficulty: number | null
-  leaks: number | null
-  urgency: number | null
-  confidence: number | null
+  /** Workouts where every prescribed rep was completed. */
+  completed: number
 }
 
 export interface Report {
@@ -34,9 +33,8 @@ const RATING_SCORE: Record<Rating, number> = { easy: 1, right: 2, hard: 3, faile
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
 const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString(undefined, opts)
 
-export function periodStats(sessions: SessionLog[], symptoms: SymptomLog[], p: Period, today: Date, since?: Date): PeriodStats {
+export function periodStats(sessions: SessionLog[], p: Period, today: Date, since?: Date): PeriodStats {
   const ws = workouts(sessions).filter((s) => inPeriod(s.startedAt, p))
-  const sy = symptoms.filter((s) => inPeriod(s.date + 'T12:00:00', p))
   return {
     sessions: ws.length,
     activeDays: new Set(ws.map((s) => dayKey(s.startedAt))).size,
@@ -47,24 +45,22 @@ export function periodStats(sessions: SessionLog[], symptoms: SymptomLog[], p: P
     flicks: ws.reduce((a, s) => a + s.flicks, 0),
     discomfort: ws.filter((s) => s.discomfort).length,
     avgDifficulty: avg(ws.filter((s) => s.rating).map((s) => RATING_SCORE[s.rating!])),
-    leaks: avg(sy.map((s) => s.leaks)),
-    urgency: avg(sy.map((s) => s.urgency)),
-    confidence: avg(sy.map((s) => s.confidence)),
+    completed: ws.filter((s) => s.completed).length,
   }
 }
 
 export function buildReport(
   kind: ReportKind,
   ref: Date,
-  data: { sessions: SessionLog[]; symptoms: SymptomLog[]; nextGoal: string },
+  data: { sessions: SessionLog[]; nextGoal: string },
   today: Date = new Date(),
 ): Report {
   const period = kind === 'week' ? weekPeriod(ref) : monthPeriod(ref)
   const prevPeriod = kind === 'week' ? weekPeriod(ref, -1) : monthPeriod(ref, -1)
   const all = workouts(data.sessions)
   const since = all.length ? new Date(all.map((s) => s.startedAt).sort()[0]) : undefined
-  const stats = periodStats(data.sessions, data.symptoms, period, today, since)
-  const previous = periodStats(data.sessions, data.symptoms, prevPeriod, today, since)
+  const stats = periodStats(data.sessions, period, today, since)
+  const previous = periodStats(data.sessions, prevPeriod, today, since)
   const noun = kind === 'week' ? 'last week' : 'last month'
 
   const improved: string[] = []
@@ -73,15 +69,12 @@ export function buildReport(
     improved.push(`Time under tension up ${Math.round(((stats.tensionMinutes - previous.tensionMinutes) / previous.tensionMinutes) * 100)}% on ${noun}.`)
   if (stats.longestHold > previous.longestHold && previous.longestHold > 0) improved.push(`Longest hold grew from ${previous.longestHold}s to ${stats.longestHold}s.`)
   if (stats.consistency > previous.consistency && previous.sessions > 0) improved.push(`Consistency rose to ${stats.consistency}% (from ${previous.consistency}%).`)
-  if (stats.leaks != null && previous.leaks != null && stats.leaks < previous.leaks - 0.3)
-    improved.push(`Leak score down from ${previous.leaks.toFixed(1)} to ${stats.leaks.toFixed(1)}.`)
-  if (stats.confidence != null && previous.confidence != null && stats.confidence > previous.confidence + 0.3)
-    improved.push(`Confidence up from ${previous.confidence.toFixed(1)} to ${stats.confidence.toFixed(1)}.`)
+  if (stats.flicks > previous.flicks && previous.flicks > 0) improved.push(`Control flicks up from ${previous.flicks} to ${stats.flicks}.`)
   if (stats.sessions > 0 && previous.sessions === 0) improved.push(`You trained ${stats.sessions} time${stats.sessions === 1 ? '' : 's'}. A fresh start.`)
 
   if (stats.discomfort > 0) watch.push(`Discomfort flagged in ${stats.discomfort} session${stats.discomfort === 1 ? '' : 's'}.`)
   if (previous.sessions > 0 && stats.consistency < previous.consistency - 15) watch.push(`Consistency dipped to ${stats.consistency}%.`)
-  if (stats.urgency != null && previous.urgency != null && stats.urgency > previous.urgency + 1) watch.push('Urgency scores rose. Note it in your journal.')
+  if (stats.sessions >= 3 && stats.completed < stats.sessions / 2) watch.push('Most sessions ended early. A lighter program may suit you better for now.')
 
   const rangeLabel =
     kind === 'week'
@@ -150,13 +143,4 @@ export function sessionsCsv(sessions: SessionLog[]): string {
         .join(','),
     )
   return [cols.join(','), ...rows].join('\n')
-}
-
-export function symptomsCsv(symptoms: SymptomLog[], customName?: string): string {
-  const head = ['date', 'leaks', 'urgency', 'confidence', customName ? customName : 'custom', 'note']
-  const esc = (v: unknown) => {
-    const s = v == null ? '' : String(v)
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-  }
-  return [head.map(esc).join(','), ...symptoms.map((s) => [s.date, s.leaks, s.urgency, s.confidence, s.custom ?? '', s.note ?? ''].map(esc).join(','))].join('\n')
 }

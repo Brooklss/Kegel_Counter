@@ -7,7 +7,7 @@ export const VIBRATION_PATTERNS: Record<CueKind, number[]> = {
   hold: [25],
   release: [45, 70, 45],
   rest: [15],
-  cough: [70, 50, 70, 50, 70],
+  lock: [70, 50, 70, 50, 70],
   done: [120, 90, 120, 90, 320],
 }
 

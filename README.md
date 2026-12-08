@@ -1,6 +1,6 @@
 # Floor
 
-A calm, data-rich pelvic-floor (Kegel) training app built on progressive overload. Mobile-first installable web app (PWA), ready to become a Telegram Mini App. Every feature is free.
+A pelvic-floor (Kegel) training app for men (erection rigidity, stamina and ejaculatory control) built on session-to-session progressive overload. Mobile-first installable web app (PWA), ready to become a Telegram Mini App. Every feature is free.
 
 ```powershell
 npm install
@@ -12,11 +12,11 @@ It runs immediately in guest mode with no configuration. To add accounts, sync, 
 ## What's inside
 
 - **Guided player**: breathing orb that contracts and glows on squeezes and expands on release, elevator floor rings, haptics per phase (with automatic audio fallback on iOS), soft tones, optional voice coach, discreet mode, pause/skip/end early, wake lock, reduced-motion support.
-- **Nine evidence-based exercise types**, defined as data: slow holds, quick flicks, elevator, pulses, pelvic-floor drop (reverse Kegel), breath sync, the Knack, pyramids and the endurance ladder.
-- **Progressive overload engine**: rate each session (Easy / Just right / Hard / Couldn't finish, plus discomfort). Two good sessions raise one variable by one small step, in rotation. Hard repeats the level; failure or discomfort steps back. Every 4th week is a deload week, and hard caps prevent over-training. A 60-second baseline test sets the starting level, with a re-test every 4 weeks.
-- **Programs**: Foundations, Strength, Performance, Postpartum, Men's health and Release (for tightness), plus a custom routine builder. All include relaxation work.
+- **Nine evidence-based exercise types**, defined as data: rigidity holds, control flicks, arousal elevator, stamina pulses, reverse Kegels, breath control, the urge lock, rigidity pyramids and the stamina hold.
+- **Progressive overload engine**: each session is prescribed from the last one. Every rep completed cleanly (rated Easy or Solid) steps up one variable; Hard or a partial session holds steady; fatigue or discomfort steps back and schedules a lighter recovery session with extra reverse Kegels. Sessions stay within 30–50 quality contractions; every 4th week is a deload week. A baseline test sets the starting level, re-tested every 4 weeks.
+- **Programs**: Foundations, Rigidity, Stamina & control, Peak performance and Reset (for tightness or pain), plus a custom routine builder. All include relaxation work.
 - **Tracking**: week, month (heatmap) and year (contribution grid) views; charts for time under tension, longest hold, flicks, consistency, level and baseline results; streaks with a weekly freeze day; milestones.
-- **Journal**: daily symptom sliders plus a custom metric, shown beside training volume with correlation insights.
+- **Account badge** on every screen (Google avatar or initials, sync status), offline-first storage with an automatic sync queue.
 - **Reports**: weekly and monthly summary cards (image/PDF), CSV/JSON export, and a printable physiotherapist report.
 - **Reminders**: 3-a-day defaults, Web Push through a scheduled Supabase function, an in-app banner and .ics calendar export.
 - **Rhythm mode**: follow a moving target line, hold the screen while squeezing, and get scored on timing.

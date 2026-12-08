@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. Everything works (workouts, progression, stats, journal, reports, reminders banner, rhythm mode), except sign-in, cloud sync and push notifications. Those need the steps below. Do them in order; each one is optional, but later steps depend on earlier ones.
+Open <http://localhost:5173>. Everything works (workouts, progression, stats, reports, reminders banner, rhythm mode), except sign-in, cloud sync and push notifications. Those need the steps below. Do them in order; each one is optional, but later steps depend on earlier ones.
 
 | Step | What it unlocks | Time |
 |---|---|---|
