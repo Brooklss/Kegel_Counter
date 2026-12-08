@@ -1,0 +1,299 @@
+import { TRAINING } from '@/config/training'
+import { compileWorkout } from './timeline'
+import type { CompiledWorkout, ProgramDef, ProgramId, ProgramState, ProgressionVar, Rating, TrainingParams } from './types'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Progressive overload engine.
+//
+// A "level" is the number of single-variable progression steps applied to a
+// program's base params. Params for a level are derived by replaying those
+// steps through the program's rotation order, skipping any variable that would
+// break a hard cap (per-variable bounds, daily volume, session length). So:
+//   • going up one level changes exactly one variable by one small step,
+//   • going down one level exactly undoes the most recent step,
+//   • the level number alone fully describes the workout (easy to sync & plot).
+// ─────────────────────────────────────────────────────────────────────────────
+
+const DAY = 86_400_000
+const round2 = (x: number) => Math.round(x * 100) / 100
+
+export function withinCaps(program: Pick<ProgramDef, 'blocks'>, params: TrainingParams): boolean {
+  for (const k of Object.keys(TRAINING.caps) as ProgressionVar[]) {
+    const c = TRAINING.caps[k]
+    if (params[k] < c.min - 1e-9 || params[k] > c.max + 1e-9) return false
+  }
+  const w = compileWorkout(program, params)
+  return (
+    w.totalSeconds <= TRAINING.maxSessionSeconds &&
+    w.contractions * params.sessionsPerDay <= TRAINING.daily.maxContractions &&
+    w.tensionSeconds * params.sessionsPerDay <= TRAINING.daily.maxTensionSeconds
+  )
+}
+
+interface Replay {
+  params: TrainingParams
+  history: ProgressionVar[]
+}
+
+const replayCache = new WeakMap<object, Replay[]>()
+
+/** All reachable levels for a program (index = level). Cached per program object. */
+function replayAll(program: ProgramDef): Replay[] {
+  const cached = replayCache.get(program)
+  if (cached) return cached
+  const order = program.progression
+  const levels: Replay[] = [{ params: { ...program.base }, history: [] }]
+  let params = { ...program.base }
+  let ptr = 0
+  for (let guard = 0; guard < 500 && order.length > 0; guard++) {
+    let accepted = false
+    for (let k = 0; k < order.length; k++) {
+      const v = order[(ptr + k) % order.length]
+      const candidate = { ...params, [v]: round2(params[v] + TRAINING.steps[v]) }
+      if (!withinCaps(program, candidate)) continue
+      params = candidate
+      ptr = (ptr + k + 1) % order.length
+      levels.push({ params, history: [...levels[levels.length - 1].history, v] })
+      accepted = true
+      break
+    }
+    if (!accepted) break
+  }
+  replayCache.set(program, levels)
+  return levels
+}
+
+export function maxLevel(program: ProgramDef): number {
+  return replayAll(program).length - 1
+}
+
+export function paramsForLevel(program: ProgramDef, level: number): TrainingParams {
+  const all = replayAll(program)
+  return { ...all[Math.max(0, Math.min(level, all.length - 1))].params }
+}
+
+/** The variable that changed going from `level - 1` to `level`. */
+export function variableAtLevel(program: ProgramDef, level: number): ProgressionVar | undefined {
+  if (level <= 0) return undefined
+  return replayAll(program)[Math.min(level, maxLevel(program))]?.history[level - 1]
+}
+
+/** What the next level-up will change, or null if the program is maxed out. */
+export function nextStep(program: ProgramDef, level: number): { variable: ProgressionVar; from: number; to: number } | null {
+  if (level >= maxLevel(program)) return null
+  const variable = variableAtLevel(program, level + 1)!
+  return { variable, from: paramsForLevel(program, level)[variable], to: paramsForLevel(program, level + 1)[variable] }
+}
+
+// ── Deload ─────────────────────────────────────────────────────────────────
+
+function localDayIndex(d: Date): number {
+  return Math.floor((d.getTime() - d.getTimezoneOffset() * 60_000) / DAY)
+}
+
+/** 0-based week number since the program started. */
+export function programWeek(startedAt: string, now: Date): number {
+  return Math.max(0, Math.floor((localDayIndex(now) - localDayIndex(new Date(startedAt))) / 7))
+}
+
+/** Every Nth week (4th by default) is a deload week. */
+export function isDeloadWeek(startedAt: string, now: Date): boolean {
+  const n = TRAINING.deloadEveryNthWeek
+  return programWeek(startedAt, now) % n === n - 1
+}
+
+/** ~70% volume: fewer reps and flicks; hold times and relaxation stay the same. */
+export function applyDeload(params: TrainingParams): TrainingParams {
+  const f = TRAINING.deloadVolumeFactor
+  return {
+    ...params,
+    reps: Math.max(TRAINING.caps.reps.min, Math.round(params.reps * f)),
+    flicks: Math.max(TRAINING.caps.flicks.min, Math.round(params.flicks * f)),
+    ladderSeconds: Math.max(TRAINING.caps.ladderSeconds.min, Math.round(params.ladderSeconds * f)),
+  }
+}
+
+// ── Planning ───────────────────────────────────────────────────────────────
+
+export interface SessionPlan {
+  program: ProgramDef
+  level: number
+  params: TrainingParams
+  deload: boolean
+  workout: CompiledWorkout
+  maxed: boolean
+}
+
+export function planSession(program: ProgramDef, state: ProgramState, now: Date = new Date()): SessionPlan {
+  const level = Math.min(state.level, maxLevel(program))
+  const deload = isDeloadWeek(state.startedAt, now)
+  const base = paramsForLevel(program, level)
+  const params = deload ? applyDeload(base) : base
+  return { program, level, params, deload, workout: compileWorkout(program, params), maxed: level >= maxLevel(program) }
+}
+
+export function newProgramState(programId: ProgramId, at: string, level = 0, discomfortAt: string[] = []): ProgramState {
+  return { programId, level, goodStreak: 0, startedAt: at, discomfortAt }
+}
+
+// ── Rating → next level ────────────────────────────────────────────────────
+
+export type ChangeKind = 'up' | 'down' | 'repeat' | 'counting' | 'deload' | 'maxed' | 'none'
+
+export interface RatingOutcome {
+  change: ChangeKind
+  variable?: ProgressionVar
+  /** Repeated discomfort: show the physiotherapist note. */
+  suggestPhysio: boolean
+  /** Program the user should be moved to (safety), if any. */
+  switchTo?: ProgramId
+}
+
+export interface RatingInput {
+  rating: Rating
+  discomfort: boolean
+  /** ISO time of the session. */
+  at: string
+  /** Pro: adaptive progression. When false, the level never changes automatically. Safety rules still apply. */
+  adaptive: boolean
+}
+
+export function recentDiscomfort(discomfortAt: string[], at: string): number {
+  const end = new Date(at).getTime()
+  const start = end - TRAINING.discomfortWindowDays * DAY
+  return discomfortAt.filter((t) => {
+    const x = new Date(t).getTime()
+    return x > start && x <= end
+  }).length
+}
+
+export function applyRating(program: ProgramDef, state: ProgramState, input: RatingInput): { state: ProgramState; outcome: RatingOutcome } {
+  const s: ProgramState = { ...state, discomfortAt: [...state.discomfortAt] }
+  const outcome: RatingOutcome = { change: 'none', suggestPhysio: false }
+
+  if (input.discomfort) {
+    s.discomfortAt = [...s.discomfortAt, input.at].slice(-20)
+    if (recentDiscomfort(s.discomfortAt, input.at) >= TRAINING.discomfortWarningThreshold) {
+      outcome.suggestPhysio = true
+      if (s.programId !== TRAINING.safetyProgramId) outcome.switchTo = TRAINING.safetyProgramId
+    }
+  }
+
+  if (!input.adaptive) return { state: s, outcome }
+
+  const top = maxLevel(program)
+  if (input.discomfort || input.rating === 'failed') {
+    const prevLevel = Math.min(s.level, top)
+    s.goodStreak = 0
+    if (prevLevel > 0) {
+      outcome.variable = variableAtLevel(program, prevLevel)
+      s.level = prevLevel - 1
+      outcome.change = 'down'
+      s.lastChange = { at: input.at, kind: 'down', variable: outcome.variable }
+    } else {
+      s.level = 0
+      outcome.change = 'repeat'
+      s.lastChange = { at: input.at, kind: 'repeat' }
+    }
+    return { state: s, outcome }
+  }
+
+  if (input.rating === 'hard') {
+    s.goodStreak = 0
+    outcome.change = 'repeat'
+    s.lastChange = { at: input.at, kind: 'repeat' }
+    return { state: s, outcome }
+  }
+
+  // easy / just right
+  const need = TRAINING.goodSessionsToProgress
+  if (isDeloadWeek(s.startedAt, new Date(input.at))) {
+    // No progression during a deload week; keep momentum so the first good session after it can progress.
+    s.goodStreak = Math.min(s.goodStreak + 1, need - 1)
+    outcome.change = 'deload'
+    return { state: s, outcome }
+  }
+  s.goodStreak += 1
+  if (s.goodStreak < need) {
+    outcome.change = 'counting'
+    return { state: s, outcome }
+  }
+  s.goodStreak = 0
+  if (s.level >= top) {
+    outcome.change = 'maxed'
+    return { state: s, outcome }
+  }
+  s.level = Math.min(s.level, top) + 1
+  outcome.change = 'up'
+  outcome.variable = variableAtLevel(program, s.level)
+  s.lastProgressionAt = input.at
+  s.lastChange = { at: input.at, kind: 'up', variable: outcome.variable }
+  return { state: s, outcome }
+}
+
+// ── Baseline → starting level ──────────────────────────────────────────────
+
+export function startingLevel(program: ProgramDef, baseline: { longestHoldSeconds: number; flicksIn10s: number }): number {
+  const holdTarget = Math.max(program.base.holdSeconds, baseline.longestHoldSeconds * TRAINING.baselineHoldFactor)
+  const flickTarget = Math.max(program.base.flicks, baseline.flicksIn10s * TRAINING.baselineFlickFactor)
+  const limit = Math.min(TRAINING.maxStartLevel, maxLevel(program))
+  let best = 0
+  for (let L = 1; L <= limit; L++) {
+    const p = paramsForLevel(program, L)
+    if (p.holdSeconds <= holdTarget && p.flicks <= flickTarget) best = L
+    else break
+  }
+  return best
+}
+
+/** Has the baseline re-test come due? */
+export function retestDue(lastTakenAt: string | undefined, now: Date = new Date()): boolean {
+  if (!lastTakenAt) return true
+  return now.getTime() - new Date(lastTakenAt).getTime() >= TRAINING.retestIntervalDays * DAY
+}
+
+// ── Presentation helpers ───────────────────────────────────────────────────
+
+export const VARIABLE_LABEL: Record<ProgressionVar, string> = {
+  holdSeconds: 'Hold time',
+  restRatio: 'Rest between holds',
+  reps: 'Reps per set',
+  sets: 'Sets',
+  flicks: 'Quick flicks',
+  elevatorLevels: 'Elevator floors',
+  sessionsPerDay: 'Sessions per day',
+  ladderSeconds: 'Long hold',
+  relaxReps: 'Relaxation breaths',
+}
+
+export function formatVariable(v: ProgressionVar, value: number): string {
+  switch (v) {
+    case 'holdSeconds':
+    case 'ladderSeconds':
+      return `${value}s`
+    case 'restRatio':
+      return `${value}× hold`
+    default:
+      return String(value)
+  }
+}
+
+export function describeChange(outcome: RatingOutcome): string {
+  const name = outcome.variable ? VARIABLE_LABEL[outcome.variable].toLowerCase() : 'one variable'
+  switch (outcome.change) {
+    case 'up':
+      return `Nice. Next session goes up a level: ${name}.`
+    case 'down':
+      return `We'll ease back one level (${name}) next time.`
+    case 'repeat':
+      return "We'll repeat this level next time."
+    case 'counting':
+      return 'One more good session and you level up.'
+    case 'deload':
+      return 'Deload week: lighter sessions help you recover and come back stronger.'
+    case 'maxed':
+      return "You've reached the top of this program. Consider moving up a program."
+    default:
+      return 'Session saved.'
+  }
+}
