@@ -15,6 +15,11 @@ const JournalPage = lazy(() => import('@/pages/Journal'))
 const ReportsPage = lazy(() => import('@/pages/Reports'))
 const PhysioReportPage = lazy(() => import('@/pages/PhysioReport'))
 const SettingsPage = lazy(() => import('@/pages/Settings'))
+const ProgramsPage = lazy(() => import('@/pages/Programs'))
+const ProgramBuilderPage = lazy(() => import('@/pages/ProgramBuilder'))
+const BaselinePage = lazy(() => import('@/pages/Baseline'))
+const AchievementsPage = lazy(() => import('@/pages/Achievements'))
+const RhythmPage = lazy(() => import('@/pages/Rhythm'))
 
 const FULLSCREEN = ['/play', '/onboarding', '/report/', '/rhythm', '/baseline']
 
@@ -41,6 +46,12 @@ function Shell() {
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/report/physio" element={<PhysioReportPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/programs" element={<ProgramsPage />} />
+            <Route path="/programs/new" element={<ProgramBuilderPage />} />
+            <Route path="/programs/:id/edit" element={<ProgramBuilderPage />} />
+            <Route path="/baseline" element={<BaselinePage />} />
+            <Route path="/achievements" element={<AchievementsPage />} />
+            <Route path="/rhythm" element={<RhythmPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AnimatePresence>

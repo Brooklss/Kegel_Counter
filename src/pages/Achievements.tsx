@@ -1,0 +1,35 @@
+import { motion } from 'framer-motion'
+import { AchievementGlyph } from '@/components/AchievementBadge'
+import { Page, PageHeader } from '@/components/ui'
+import { useAppState } from '@/data/store'
+import { ACHIEVEMENTS } from '@/domain/achievements'
+import { cx } from '@/lib/cx'
+
+export default function AchievementsPage() {
+  const { achievements } = useAppState()
+  const earned = ACHIEVEMENTS.filter((a) => achievements[a.id]).length
+  return (
+    <Page>
+      <PageHeader back title="Milestones" subtitle={`${earned} of ${ACHIEVEMENTS.length} reached`} />
+      <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {ACHIEVEMENTS.map((a, i) => {
+          const at = achievements[a.id]
+          return (
+            <motion.li
+              key={a.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.03 }}
+              className={cx('rounded-[var(--radius-card)] border border-line p-4 flex flex-col items-center text-center', at ? 'bg-surface' : 'bg-transparent')}
+            >
+              <AchievementGlyph glyph={a.glyph} earned={!!at} />
+              <div className={cx('font-medium mt-3 text-sm', !at && 'text-ink-3')}>{a.title}</div>
+              <div className="text-xs text-ink-3 mt-1">{a.description}</div>
+              {at && <div className="text-[0.7rem] text-ink-3 mt-2">{new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</div>}
+            </motion.li>
+          )
+        })}
+      </ul>
+    </Page>
+  )
+}
