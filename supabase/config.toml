@@ -1,0 +1,11 @@
+# Minimal Supabase CLI config. `supabase link` connects this folder to your
+# hosted project; everything not listed here uses the CLI defaults.
+project_id = "floor"
+
+[functions.send-reminders]
+# Called by pg_cron with a shared secret header instead of a user JWT.
+verify_jwt = false
+
+[functions.telegram-auth]
+# Called from inside Telegram before the user has a Supabase session.
+verify_jwt = false
