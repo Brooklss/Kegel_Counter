@@ -124,7 +124,7 @@ export default function PlayerPage() {
       />
     )
 
-  if (phase === 'summary' && result && rate) return <SummaryView result={result} rate={rate} onDone={() => navigate('/', { replace: true })} />
+  if (phase === 'summary' && result && rate) return <SummaryView sessionId={sessionId} result={result} rate={rate} onDone={() => navigate('/', { replace: true })} />
 
   const step = player.step
   const discreet = settings.discreet

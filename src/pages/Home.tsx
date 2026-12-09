@@ -2,7 +2,9 @@ import { motion } from 'framer-motion'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AccountBadge } from '@/components/AccountBadge'
-import { Badge, Button, Card, CountUp, Icon, Page, SectionTitle, Sheet, Toggle } from '@/components/ui'
+import { Flame, QuestsCard, RankCard, StreakCard, StreakRiskBanner } from '@/components/game/GameUI'
+import { useGame } from '@/components/game/useGame'
+import { Badge, Button, Card, Icon, Page, SectionTitle, Sheet, Toggle } from '@/components/ui'
 import { currentPlan, dismissSafetyNotice, getProgram, logManualSession, rateSession, safetyNoticeActive } from '@/data/actions'
 import { useAppState } from '@/data/store'
 import { describeChange, formatVariable, levelAssessment, nextStep, RATING_LABEL, retestDue, VARIABLE_LABEL } from '@/domain/engine'
@@ -33,6 +35,7 @@ export default function HomePage() {
   const plan = currentPlan(state)
   const program = getProgram(state.program.programId, state)
   const streak = computeStreak(state.sessions)
+  const game = useGame()
   const today = dayKey(new Date())
   const todays = workouts(state.sessions).filter((s) => dayKey(s.startedAt) === today)
   const target = plan.params.sessionsPerDay
@@ -75,7 +78,16 @@ export default function HomePage() {
             {todays.length >= target ? 'All done today' : todays.length > 0 ? 'Keep it going' : 'Ready when you are'}
           </h1>
         </div>
-        <AccountBadge className="mt-1" />
+        <div className="flex items-center gap-2 mt-1">
+          <span
+            className="lg:hidden inline-flex items-center gap-1 rounded-full border border-line bg-surface pl-1.5 pr-3 h-10 text-sm font-semibold tabular"
+            aria-label={`${game.streak.current}-day streak`}
+          >
+            <Flame tier={game.streak.tier} size={24} />
+            {game.streak.current}
+          </span>
+          <AccountBadge />
+        </div>
       </header>
 
       {safetyNoticeActive(state) && (
@@ -139,6 +151,8 @@ export default function HomePage() {
         </Card>
       )}
 
+      <StreakRiskBanner streak={game.streak} onStart={() => navigate('/play')} />
+
       <div className="lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-4 lg:items-start">
       {/* Today's session */}
       <Card tone="accent" className="relative overflow-hidden p-6 lg:p-8">
@@ -161,8 +175,17 @@ export default function HomePage() {
               <span key={i} className={cx('h-1.5 flex-1 rounded-full', i < todays.length ? 'bg-accent-gradient' : 'bg-line')} />
             ))}
           </div>
-          <p className="text-xs text-ink-3 mt-2">
-            {todays.length} of {target} today
+          <p className="text-xs text-ink-3 mt-2 flex items-center justify-between gap-2">
+            <span>
+              {todays.length} of {target} today
+            </span>
+            {todays.length >= target ? (
+              <span className="inline-flex items-center gap-1 text-good font-medium">
+                <Icon name="check" size={13} /> Daily goal done
+              </span>
+            ) : (
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold text-ink-2">Daily goal +30 XP</span>
+            )}
           </p>
           <Button className="mt-5" block size="lg" onClick={() => navigate('/play')}>
             <Icon name="play" size={18} /> {todays.length >= target ? 'Extra session' : 'Start session'}
@@ -183,21 +206,11 @@ export default function HomePage() {
       </Card>
 
       <div>
+      <RankCard rank={game.rank} className="mt-3 lg:mt-0" />
+
       {/* Streak + week */}
-      <div className="grid grid-cols-2 gap-3 mt-3 lg:mt-0">
-        <Card>
-          <div className="flex items-center gap-2 text-ink-3 text-xs">
-            <Icon name="flame" size={16} /> Streak
-          </div>
-          <div className="font-display text-[2.2rem] leading-none mt-2">
-            <CountUp value={streak.current} />
-            <span className="text-base text-ink-3 font-sans ml-1">{streak.current === 1 ? 'day' : 'days'}</span>
-          </div>
-          <div className="flex items-center gap-1.5 mt-2 text-xs text-ink-3">
-            <Icon name="snow" size={14} />
-            {streak.freezeAvailable ? 'Freeze ready this week' : 'Freeze used this week'}
-          </div>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 mt-3">
+        <StreakCard streak={game.streak} />
         <Card>
           <div className="text-ink-3 text-xs">This week</div>
           <div className="flex items-end gap-1.5 h-16 mt-3" role="img" aria-label="Minutes trained each day this week">
@@ -230,6 +243,10 @@ export default function HomePage() {
         </Card>
       )}
       </div>
+      </div>
+
+      <div className="mt-3 lg:mt-4">
+        <QuestsCard quests={game.quests} />
       </div>
 
       <SectionTitle>Explore</SectionTitle>

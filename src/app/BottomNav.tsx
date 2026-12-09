@@ -2,6 +2,8 @@ import { NavLink } from 'react-router'
 import { Icon, type IconName } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import { useAppName } from './effects'
+import { Flame, RankBadge, XpBar } from '@/components/game/GameUI'
+import { useGame } from '@/components/game/useGame'
 
 const ITEMS: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/', label: 'Today', icon: 'home' },
@@ -43,6 +45,7 @@ export function BottomNav() {
 /** Sidebar on desktop (lg and up). */
 export function SideNav() {
   const name = useAppName()
+  const game = useGame()
   return (
     <nav aria-label="Main" className="no-print hidden lg:flex fixed inset-y-0 left-0 z-30 w-60 flex-col border-r border-line glass px-4 py-6">
       <div className="flex items-center gap-2.5 px-3 mb-8">
@@ -68,6 +71,20 @@ export function SideNav() {
           </li>
         ))}
       </ul>
+      <NavLink to="/achievements" className="mt-auto rounded-2xl border border-line bg-surface p-3 hover:bg-surface-2 transition-colors">
+        <div className="flex items-center gap-3">
+          <RankBadge level={game.rank.level} size={40} />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium">{game.rank.title}</div>
+            <div className="text-[0.7rem] text-ink-3 tabular">{game.rank.xp.toLocaleString()} XP</div>
+          </div>
+          <div className="flex items-center gap-0.5 text-sm font-semibold tabular" aria-label={`${game.streak.current}-day streak`}>
+            <Flame tier={game.streak.tier} size={22} />
+            {game.streak.current}
+          </div>
+        </div>
+        <XpBar progress={game.rank.progress} className="mt-2.5 h-1.5" />
+      </NavLink>
     </nav>
   )
 }

@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion'
 import { AchievementGlyph } from '@/components/AchievementBadge'
+import { QuestsCard, RankCard, StreakCard } from '@/components/game/GameUI'
+import { useGame } from '@/components/game/useGame'
 import { Page, PageHeader } from '@/components/ui'
 import { useAppState } from '@/data/store'
 import { ACHIEVEMENTS } from '@/domain/achievements'
@@ -8,9 +10,17 @@ import { cx } from '@/lib/cx'
 export default function AchievementsPage() {
   const { achievements } = useAppState()
   const earned = ACHIEVEMENTS.filter((a) => achievements[a.id]).length
+  const game = useGame()
   return (
     <Page>
       <PageHeader back title="Milestones" subtitle={`${earned} of ${ACHIEVEMENTS.length} reached`} />
+      <div className="grid gap-3 lg:grid-cols-3 lg:items-start mb-6">
+        <RankCard rank={game.rank} className="lg:col-span-2" />
+        <StreakCard streak={game.streak} />
+        <div className="lg:col-span-3">
+          <QuestsCard quests={game.quests} />
+        </div>
+      </div>
       <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {ACHIEVEMENTS.map((a, i) => {
           const at = achievements[a.id]
