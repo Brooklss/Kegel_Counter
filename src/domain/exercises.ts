@@ -15,13 +15,14 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'slow-holds',
     name: 'Rigidity holds',
-    summary: '5–10 second squeezes at the base of the penis. Builds erection firmness and endurance.',
+    summary: "Squeeze and hold for a few seconds. Makes erections firmer and last longer.",
     category: 'endurance',
     counts: 'hold',
+    say: "Squeeze like you're stopping pee. Hold it. Then let go fully.",
     howTo: [
-      'Squeeze as if stopping urine midstream: the base of the penis tightens and lifts and the testicles rise slightly.',
-      'Hold that squeeze steadily for the full count while you keep breathing. This is the muscle that traps blood in an erection.',
-      'Let go completely, and rest at least as long as you held. Keep your glutes, thighs and abs soft.',
+      "Squeeze the muscle you use to stop peeing. Your penis lifts a little.",
+      "Hold the squeeze while the timer counts down. Keep breathing.",
+      "Let go fully and rest. Keep your bum, legs and belly relaxed.",
     ],
     rep: [
       { kind: 'contract', seconds: 1.5, intensity: 1, label: 'Squeeze' },
@@ -35,13 +36,14 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'quick-flicks',
     name: 'Control flicks',
-    summary: 'Fast 1-second squeezes that train the reflex used to hold back ejaculation.',
+    summary: "Fast, strong squeezes. Help you hold back when you're close to coming.",
     category: 'speed',
     counts: 'flick',
+    say: "Quick, hard squeeze. Then let go. Follow the beeps.",
     howTo: [
-      'Squeeze hard and fast for one second, as if cutting off urine flow instantly.',
-      'Let go fully before the next one. The release is as important as the squeeze.',
-      'Keep your breathing relaxed. Fast-twitch control is what lets you pull back when arousal spikes.',
+      "Squeeze hard and fast, for one second.",
+      "Let go fully before the next one.",
+      "Keep breathing. Don't hold your breath.",
     ],
     rep: [
       { kind: 'contract', seconds: 1, intensity: 1, label: 'Flick' },
@@ -54,13 +56,14 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'elevator',
     name: 'Arousal elevator',
-    summary: 'Squeeze in graded steps, then lower with control. Teaches you to dial tension up and down.',
+    summary: "Squeeze a little more step by step, then let go step by step. Teaches control.",
     category: 'control',
     counts: 'hold',
+    say: "Squeeze a little more at each step. Then let go slowly, step by step.",
     howTo: [
-      'Tighten a little at the base of the penis to the first floor and pause.',
-      'Keep rising one floor at a time to a full squeeze.',
-      'Lower slowly, floor by floor, until fully relaxed. This fine control helps you manage arousal during sex.',
+      "Squeeze a little and hold it.",
+      "Squeeze a bit more at each step, up to a full squeeze.",
+      "Then let go slowly, step by step, until you're fully relaxed.",
     ],
     sequence: {
       kind: 'elevator',
@@ -79,10 +82,15 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'pulses',
     name: 'Stamina pulses',
-    summary: 'Light rhythmic squeezes at a steady tempo. Builds stamina without fatigue.',
+    summary: "Light, quick squeezes to a beat. Builds stamina.",
     category: 'speed',
     counts: 'flick',
-    howTo: ['Follow the beat with short, light squeezes at the base of the penis.', 'Release between each pulse.', 'Stay loose in your belly and glutes. Rhythm over force.'],
+    say: "Small, quick squeezes to the beat. Keep them light.",
+    howTo: [
+      "Do small, light squeezes to the beat.",
+      "Let go a little between each one.",
+      "Keep your belly and bum relaxed.",
+    ],
     rep: [
       { kind: 'contract', seconds: 0.5, intensity: 0.7, label: 'Pulse' },
       { kind: 'release', seconds: 0.6, intensity: 0, label: 'Pulse' },
@@ -94,13 +102,14 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'reverse-kegel',
     name: 'Reverse Kegel',
-    summary: 'Let the floor lengthen and drop on the inhale. Prevents tightness and supports ejaculatory control.',
+    summary: "Breathe in and let the muscles relax and drop. Stops tightness and helps you last longer.",
     category: 'relaxation',
     counts: 'relax',
+    say: "Breathe in deep. Let everything down there relax and drop.",
     howTo: [
-      'Breathe in slowly and deeply through your belly.',
-      'Let the area between your scrotum and anus soften and gently drop, like the start of urinating.',
-      'Never push or strain. A relaxed floor recovers faster and is less likely to trigger early ejaculation.',
+      "Breathe in slowly into your belly.",
+      "Let the area behind your balls relax and drop, like when you start to pee.",
+      "Don't push hard. Just let go.",
     ],
     rep: [
       { kind: 'release', seconds: 5, intensity: -0.6, label: 'Drop', breath: 'in' },
@@ -114,13 +123,14 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'breath-sync',
     name: 'Breath control',
-    summary: 'Lift as you breathe out, drop as you breathe in. The base of arousal control.',
+    summary: "Squeeze gently as you breathe out, let go as you breathe in. Calms arousal.",
     category: 'coordination',
     counts: 'coordination',
+    say: "Breathe out and gently squeeze. Breathe in and let go.",
     howTo: [
-      'Exhale slowly and gently lift at the base of the penis.',
-      'Inhale and let everything soften and drop.',
-      'Slow belly breathing calms arousal. Practise it here so it is automatic in bed.',
+      "Breathe out slowly and squeeze gently.",
+      "Breathe in and let everything relax.",
+      "Slow breathing like this helps you stay calm during sex.",
     ],
     rep: [
       { kind: 'contract', seconds: 4, intensity: 0.7, label: 'Exhale', breath: 'out' },
@@ -133,13 +143,14 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'knack',
     name: 'Urge lock',
-    summary: 'A strong squeeze and hold on cue: the move you use to pull back near the point of no return.',
+    summary: "A strong squeeze on cue. It's the move to hold back when you're close to coming.",
     category: 'coordination',
     counts: 'hold',
+    say: "Stay relaxed. When you hear \"lock\", squeeze hard and hold. Then let go.",
     howTo: [
-      'Breathe and stay loose while the cue builds.',
-      'On "Lock", squeeze hard and hold. During sex this is done when arousal climbs too fast.',
-      'Then release fully and breathe out slowly. Practise until it is automatic.',
+      "Stay relaxed and breathe while you wait.",
+      "When it says Lock, squeeze hard and hold.",
+      "Then let go and breathe out slowly.",
     ],
     rep: [
       { kind: 'rest', seconds: 3, intensity: 0, label: 'Build' },
@@ -154,13 +165,14 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'pyramid',
     name: 'Rigidity pyramid',
-    summary: 'Hold times climb to a peak, then come back down. Builds firmness under fatigue.',
+    summary: "Each hold gets a bit longer, then shorter again. Builds firmness.",
     category: 'endurance',
     counts: 'hold',
+    say: "Squeeze and hold. Each hold gets a bit longer, then shorter.",
     howTo: [
-      'Each squeeze at the base of the penis is held a little longer than the last.',
-      'After the peak, the holds get shorter again.',
-      'Release fully between every hold.',
+      "Squeeze and hold. Each hold is a little longer than the last.",
+      "After the longest one, the holds get shorter.",
+      "Let go fully between holds.",
     ],
     sequence: {
       kind: 'pyramid',
@@ -179,10 +191,15 @@ export const EXERCISES: ExerciseDef[] = [
   {
     id: 'endurance-ladder',
     name: 'Stamina hold',
-    summary: 'One long, steady sub-maximal hold that grows over the weeks. Builds staying power.',
+    summary: "One long, medium squeeze. Builds staying power.",
     category: 'endurance',
     counts: 'hold',
-    howTo: ['Squeeze to about 70–80%, a level you could hold for a while, not maximum.', 'Hold steady and keep breathing.', 'Release slowly and rest fully.'],
+    say: "Squeeze at about three quarters of your strength. Hold it steady and keep breathing.",
+    howTo: [
+      "Squeeze at about three quarters of your full strength, not all out.",
+      "Hold it steady and keep breathing.",
+      "Let go slowly and rest.",
+    ],
     rep: [
       { kind: 'contract', seconds: 2, intensity: 0.8, label: 'Squeeze' },
       { kind: 'hold', seconds: { param: 'ladderSeconds' }, intensity: 0.8, label: 'Long hold' },

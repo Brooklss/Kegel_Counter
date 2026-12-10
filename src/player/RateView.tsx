@@ -8,10 +8,10 @@ import { cx } from '@/lib/cx'
 
 // A simple effort scale. Together with whether every rep was completed, it drives progressive overload.
 const OPTIONS: Array<{ value: Rating; label: string; hint: string; bars: number }> = [
-  { value: 'easy', label: 'Easy', hint: 'Every rep clean, plenty left · RPE ≤ 4', bars: 1 },
-  { value: 'right', label: 'Normal', hint: 'Challenging, every rep clean · RPE 5–7', bars: 2 },
-  { value: 'hard', label: 'Hard', hint: 'Finished, but the last reps were shaky · RPE 8–9', bars: 3 },
-  { value: 'failed', label: 'Too hard', hint: 'Fatigued: muscles gave out or form broke down · RPE 10', bars: 4 },
+  { value: 'easy', label: 'Easy', hint: 'Did every rep well and could do more', bars: 1 },
+  { value: 'right', label: 'Normal', hint: 'Hard work, but every rep was good', bars: 2 },
+  { value: 'hard', label: 'Hard', hint: 'Finished, but the last reps were weak', bars: 3 },
+  { value: 'failed', label: 'Too hard', hint: "Muscles gave out, or I couldn't do it right", bars: 4 },
 ]
 
 function overloadEffect(
@@ -67,8 +67,8 @@ export function RateView({
         <h1 className="font-display text-[2.2rem] leading-tight mt-1">How did Level {plan.level + 1} feel?</h1>
         <p className="text-sm text-ink-2 mt-2">
           {completed
-            ? 'Your rating tells progressive overload whether to step up, repeat this level, or ease into recovery.'
-            : "Partial sessions keep your current level. If you stopped because it felt too hard or caused discomfort, we'll step back."}
+            ? 'This decides your next session: harder, the same, or easier.'
+            : "You stopped early, so you stay on this level. If it was too hard or it hurt, we'll make the next one easier."}
         </p>
       </div>
       <div role="radiogroup" aria-label="Difficulty" className="grid gap-2.5">
@@ -110,7 +110,7 @@ export function RateView({
         })}
       </div>
       <div className="mt-5 rounded-2xl border border-line bg-surface px-4">
-        <Toggle checked={discomfort} onChange={setDiscomfort} label="Any discomfort or pain?" description="We'll step back and give you a recovery session. Your safety comes first." />
+        <Toggle checked={discomfort} onChange={setDiscomfort} label="Any discomfort or pain?" description="We'll make the next session easier. Your safety comes first." />
       </div>
       {showNotes ? (
         <label className="block mt-4">

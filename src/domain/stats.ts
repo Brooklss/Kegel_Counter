@@ -42,6 +42,14 @@ export function daysBetween(a: Date, b: Date): number {
 
 export const workouts = (sessions: SessionLog[]) => sessions.filter((s) => (s.kind ?? 'workout') === 'workout')
 
+/** Share of planned reps actually done (0…1). Manual logs and sessions without set data count as fully done. */
+export function repShare(s: Pick<SessionLog, 'sets' | 'manual'>): number {
+  if (s.manual || !s.sets?.length) return 1
+  const target = s.sets.reduce((a, x) => a + x.targetReps, 0)
+  if (!target) return 1
+  return Math.min(1, s.sets.reduce((a, x) => a + Math.min(x.completedReps, x.targetReps), 0) / target)
+}
+
 export interface DayTotals {
   date: string
   sessions: number

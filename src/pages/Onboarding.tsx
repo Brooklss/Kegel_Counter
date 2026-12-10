@@ -314,8 +314,8 @@ const PREVIEW_WORKOUT: CompiledWorkout = {
 
 function OrbPreview({ onDone }: { onDone: () => void }) {
   const reduced = useReducedMotion() ?? false
-  const onEnter = useCallback((step: Step, i: number) => {
-    playStepCues(step, store.get().settings, i === 0, 'Quick preview')
+  const onEnter = useCallback((step: Step) => {
+    playStepCues(step, store.get().settings, instructionFor(step, 'Preview', false).say)
   }, [])
   const player = usePlayer(PREVIEW_WORKOUT, onEnter, onDone)
 

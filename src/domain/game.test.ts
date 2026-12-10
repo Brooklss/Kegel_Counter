@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { flameTier, nextMilestone, rankFor, streakStatus, weeklyQuests, xpForLevel, xpLedger } from './game'
+import { repShare } from './stats'
 import type { SessionLog } from './types'
 
 let n = 0
@@ -90,5 +91,18 @@ describe('weekly quests', () => {
     expect(q.find((x) => x.id === 'goal')!.done).toBe(true)
     // contractions count at most 50 per session
     expect(q.find((x) => x.id === 'reps')!.progress).toBe(250)
+  })
+})
+
+describe('skipped sessions', () => {
+  const set = (done: number, target: number) => ({ blockIndex: 0, exerciseId: 'slow-holds' as const, setIndex: 0, targetReps: target, completedReps: done, targetHoldSeconds: 5, tensionSeconds: 0 })
+  it('measures the share of reps actually done', () => {
+    expect(repShare({ sets: [set(2, 10), set(8, 10)] })).toBe(0.5)
+    expect(repShare({ sets: [], manual: true })).toBe(1)
+  })
+  it('gives no XP when most of the session was skipped', () => {
+    const skipped = s(new Date(2026, 11, 9, 9).toISOString(), { completed: false, contractions: 1, sets: [set(1, 20)] })
+    const l = xpLedger([skipped], 1, new Date(2026, 11, 9, 12))
+    expect(l.bySession.get(skipped.id)!.items.filter((i) => i.label.includes('session'))).toHaveLength(0)
   })
 })

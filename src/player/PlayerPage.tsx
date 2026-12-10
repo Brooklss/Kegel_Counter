@@ -8,17 +8,18 @@ import { currentPlan, deleteSession, rateSession, saveSession, updateSettings, t
 import { store, uid, useSettings } from '@/data/store'
 import { EXERCISE_BY_ID } from '@/domain/exercises'
 import { formatVariable } from '@/domain/engine'
+import { TRAINING } from '@/config/training'
 import type { Step } from '@/domain/types'
 import { cx } from '@/lib/cx'
 import { platform } from '@/platform'
-import { playDoneCues, playStepCues } from './cues'
+import { playCountdown, playDoneCues, playStepCues } from './cues'
 import { instructionFor, progressLabel } from './instructions'
 import { Orb } from './Orb'
 import { RateView } from './RateView'
 import { SummaryView } from './SummaryView'
 import { usePlayer, useWakeLock, type PlayerResult } from './usePlayer'
 
-type Phase = 'intro' | 'playing' | 'rate' | 'summary'
+type Phase = 'intro' | 'playing' | 'too-little' | 'rate' | 'summary'
 
 export default function PlayerPage() {
   const navigate = useNavigate()
@@ -34,10 +35,11 @@ export default function PlayerPage() {
   const [rate, setRate] = useState<RateResult | null>(null)
 
   const onEnter = useCallback(
-    (step: Step, i: number) => {
-      const prev = plan.workout.steps[i - 1]
-      const firstOfBlock = !prev || prev.blockIndex !== step.blockIndex
-      playStepCues(step, store.get().settings, firstOfBlock, EXERCISE_BY_ID[step.exerciseId].name)
+    (step: Step) => {
+      const settings = store.get().settings
+      const ex = EXERCISE_BY_ID[step.exerciseId]
+      const block = plan.workout.blocks[step.blockIndex]
+      playStepCues(step, settings, instructionFor(step, block?.name ?? ex.name, settings.discreet, ex.say).say)
     },
     [plan],
   )
@@ -48,6 +50,12 @@ export default function PlayerPage() {
       coach.silence()
       if (r.durationSeconds < 10 && !r.completed) {
         navigate('/', { replace: true })
+        return
+      }
+      // Too little actually done (mostly skipped): don't save, don't reward.
+      if (r.repShare < TRAINING.countAtRepShare) {
+        setResult(r)
+        setPhase('too-little')
         return
       }
       saveSession({
@@ -85,6 +93,15 @@ export default function PlayerPage() {
     player.start()
   }
 
+  // Count the last 3 seconds of long holds out loud, so eyes can stay closed.
+  const curStep = player.step
+  useEffect(() => {
+    if (phase !== 'playing' || player.status !== 'running' || !curStep) return
+    if ((curStep.kind === 'hold' || curStep.label === 'Drop & breathe') && curStep.seconds >= 5 && player.secondsLeft >= 1 && player.secondsLeft <= 3) {
+      playCountdown(player.secondsLeft, store.get().settings)
+    }
+  }, [player.secondsLeft, curStep, phase, player.status])
+
   // Keyboard: space = pause/resume, ← = previous, → = skip phase, Esc = end.
   useEffect(() => {
     if (phase !== 'playing') return
@@ -106,6 +123,8 @@ export default function PlayerPage() {
   }, [phase, player])
 
   if (phase === 'intro') return <Intro plan={plan} onBegin={begin} onClose={() => navigate(-1)} />
+
+  if (phase === 'too-little' && result) return <TooLittleView result={result} onRetry={() => window.location.reload()} onHome={() => navigate('/', { replace: true })} />
 
   if (phase === 'rate' && result)
     return (
@@ -131,10 +150,23 @@ export default function PlayerPage() {
   const block = step ? plan.workout.blocks[step.blockIndex] : undefined
   const paused = player.status === 'paused'
   const ex = step ? EXERCISE_BY_ID[step.exerciseId] : undefined
-  const ins = step && block ? instructionFor(step, block.name, discreet) : null
+  const ins = step && block ? instructionFor(step, block.name, discreet, ex?.say) : null
   const reps = step && block ? progressLabel(step, block.repsPerSet, block.sets) : null
   const gettingReady = step?.label === 'Get ready'
   const nextBlock = block ? plan.workout.blocks[block.index + 1] : undefined
+  const nextS = player.nextStep
+  const nextIns = nextS && !gettingReady ? instructionFor(nextS, nextS.label, discreet) : null
+  // A gentle heads-up while relaxing: what comes next, or the next exercise after this one.
+  const upNext =
+    ins && ins.tone !== 'tight' && step && step.seconds >= 2
+      ? nextS?.label === 'Get ready'
+        ? discreet
+          ? `part ${(nextBlock?.index ?? 0) + 1}`
+          : (nextBlock?.name ?? null)
+        : nextIns && nextIns.tone === 'tight'
+          ? nextIns.label
+          : null
+      : null
   const openHowTo = () => {
     player.pause()
     setHowTo(true)
@@ -184,67 +216,65 @@ export default function PlayerPage() {
       <ProgressBar overall={player.overall} />
 
       {/* stage */}
-      <div
-        className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-5 px-5 py-4"
-        aria-live={paused || gettingReady || (step?.seconds ?? 0) >= 2 ? 'polite' : 'off'}
-      >
-        <Orb intensity={player.intensity} stepProgress={player.stepProgress} step={step} reduced={reduced}>
-          <span className="font-display text-5xl tabular text-white/95 drop-shadow">
-            {step && step.seconds < 1 ? '·' : player.secondsLeft}
-          </span>
-        </Orb>
-        <div className="text-center w-full max-w-sm">
-          {!paused && step && step.seconds < 1.5 ? (
-            <div>
-              {ins && (
-                <>
-                  <div className={cx('font-display text-[2.6rem] leading-none tracking-tight', step.cue === 'lock' && 'text-gradient')}>{ins.label}</div>
-                  {ins.cue && <p className="text-ink text-lg mt-3 leading-snug">{ins.cue}</p>}
-                  {reps && <p className="text-ink-3 text-sm mt-2 tabular">{reps}</p>}
-                  {discreet && <BreathDots breath={step.breath} />}
-                </>
-              )}
-            </div>
-          ) : (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={paused ? 'paused' : player.index}
-              initial={reduced ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? undefined : { opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              {paused ? (
-                <>
-                  <div className="font-display text-[2.5rem] leading-none">Paused</div>
-                  <p className="text-ink-2 mt-3">Tap play to continue.</p>
-                </>
-              ) : gettingReady && ex && !discreet ? (
-                <>
-                  <div className="text-xs uppercase tracking-[0.18em] text-ink-3">Up now · starts in {player.secondsLeft}s</div>
-                  <div className="font-display text-[2rem] leading-tight mt-1">{ex.name}</div>
-                  <ol className="text-left text-sm text-ink-2 mt-3 grid gap-1.5 list-decimal pl-5">
-                    {ex.howTo.map((h) => (
-                      <li key={h}>{h}</li>
-                    ))}
-                  </ol>
-                </>
-              ) : (
-                ins && (
-                  <>
-                    <div className={cx('font-display text-[2.6rem] leading-none tracking-tight', step?.cue === 'lock' && 'text-gradient')}>{ins.label}</div>
-                    {ins.cue && <p className="text-ink text-lg mt-3 leading-snug">{ins.cue}</p>}
-                    {reps && <p className="text-ink-3 text-sm mt-2 tabular">{reps}</p>}
-                    {step?.repIndex === -1 && step.kind === 'rest' && nextBlock && step.setIndex === block!.sets - 1 && (
-                      <p className="text-ink-3 text-sm mt-2">Up next: {discreet ? `part ${nextBlock.index + 1}` : nextBlock.name}</p>
+      <div className="relative flex-1 min-h-0">
+        <ToneGlow tone={ins?.tone ?? 'rest'} paused={paused} />
+        <div
+          className="relative h-full overflow-y-auto flex flex-col items-center justify-center gap-5 px-5 py-4"
+          aria-live={paused || gettingReady || (step?.seconds ?? 0) >= 2 ? 'polite' : 'off'}
+        >
+          <Orb intensity={player.intensity} stepProgress={player.stepProgress} step={step} reduced={reduced}>
+            <span className="font-display text-5xl tabular text-white/95 drop-shadow">{step && step.seconds < 1 ? '·' : player.secondsLeft}</span>
+          </Orb>
+          <div className="text-center w-full max-w-sm min-h-[9.5rem]">
+            {paused ? (
+              <>
+                <div className="font-display text-[2.5rem] leading-none">Paused</div>
+                <p className="text-ink-2 mt-3">Tap play to continue.</p>
+              </>
+            ) : gettingReady && ex && block ? (
+              <AnimatePresence mode="wait">
+                <motion.div key={`ready-${player.index}`} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0 }}>
+                  <div className="text-xs uppercase tracking-[0.18em] text-ink-3">Up next · starts in {player.secondsLeft}s</div>
+                  <div className="font-display text-[2rem] leading-tight mt-1">{discreet ? `Part ${block.index + 1}` : ex.name}</div>
+                  {!discreet && <p className="text-ink text-xl leading-snug mt-3">{ex.say}</p>}
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                    {!discreet && (
+                      <button type="button" onClick={openHowTo} className="h-9 px-3 rounded-full border border-line text-sm text-ink-2 hover:bg-surface-2">
+                        How to do it
+                      </button>
                     )}
-                    {discreet && <BreathDots breath={step?.breath} />}
-                  </>
-                )
-              )}
-            </motion.div>
-          </AnimatePresence>
-          )}
+                    {coach.voiceSupported && !settings.voice && (
+                      <button
+                        type="button"
+                        onClick={() => updateSettings({ voice: true })}
+                        className="h-9 px-3 rounded-full border border-accent/50 bg-surface-2 text-sm text-ink inline-flex items-center gap-1.5"
+                      >
+                        <Icon name="volume" size={16} /> Turn on voice guide
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            ) : (
+              ins && (
+                <div>
+                  <div
+                    className={cx(
+                      'font-display text-[3.4rem] sm:text-[3.8rem] leading-none tracking-tight transition-colors duration-300',
+                      ins.tone === 'tight' ? 'text-ink' : ins.tone === 'loose' ? 'text-accent' : 'text-ink-2',
+                      step?.cue === 'lock' && 'text-gradient',
+                    )}
+                  >
+                    {ins.label}
+                  </div>
+                  {ins.cue && <p className="text-ink-2 text-xl mt-3 leading-snug">{ins.cue}</p>}
+                  {reps && <p className="text-ink-3 text-sm mt-2 tabular">{reps}</p>}
+                  {upNext && <p className="text-ink-3 text-sm mt-1">Next: {upNext}</p>}
+                  {discreet && <BreathDots breath={step?.breath} />}
+                </div>
+              )
+            )}
+          </div>
         </div>
       </div>
 
@@ -424,7 +454,7 @@ function Intro({ plan, onBegin, onClose }: { plan: ReturnType<typeof currentPlan
         </Chip>
         {coach.voiceSupported && (
           <Chip on={settings.voice} onClick={() => updateSettings({ voice: !settings.voice })}>
-            Voice coach
+            Voice guide
           </Chip>
         )}
         <Chip on={settings.discreet} onClick={() => updateSettings({ discreet: !settings.discreet })}>
@@ -435,10 +465,10 @@ function Intro({ plan, onBegin, onClose }: { plan: ReturnType<typeof currentPlan
         </Chip>
       </div>
       <p className="text-sm text-ink-2 mt-5">
-        Follow the orb: it shrinks and glows when you squeeze, and grows when you let go. The words under it tell you exactly what to do. Tap the exercise
-        name at the top any time for full instructions.
+        You don't need to read during the workout. Turn on <strong className="text-ink">Voice guide</strong> and it tells you when to squeeze and when to let go.
+        The screen glows <span className="text-[#a78bfa]">violet</span> when you squeeze and <span className="text-accent">teal</span> when you let go.
       </p>
-      <p className="text-xs text-ink-3 mt-2">Breathe normally. Keep your glutes, thighs and belly relaxed. Stop if anything hurts.</p>
+      <p className="text-xs text-ink-3 mt-2">Keep breathing. Keep your bum, legs and belly relaxed. Stop if anything hurts.</p>
       <div className="mt-auto pt-8">
         <Button block size="lg" onClick={onBegin}>
           <Icon name="play" size={18} /> Begin
@@ -458,5 +488,48 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     >
       {children}
     </button>
+  )
+}
+
+/** Shown when most of a session was skipped: nothing is saved and nothing is earned. */
+function TooLittleView({ result, onRetry, onHome }: { result: PlayerResult; onRetry: () => void; onHome: () => void }) {
+  const done = result.sets.reduce((a, x) => a + Math.min(x.completedReps, x.targetReps), 0)
+  const planned = result.sets.reduce((a, x) => a + x.targetReps, 0)
+  const needed = Math.ceil(planned * TRAINING.countAtRepShare)
+  return (
+    <div className="mx-auto w-full max-w-md px-5 pt-safe pb-safe flex flex-col min-h-dvh">
+      <div className="flex justify-end pt-3 -mx-2">
+        <AccountBadge />
+      </div>
+      <div className="flex-1 flex flex-col justify-center text-center">
+        <div className="mx-auto size-16 rounded-full bg-surface-2 grid place-items-center">
+          <Icon name="skip" size={28} className="text-ink-3" />
+        </div>
+        <h1 className="font-display text-[2rem] leading-tight mt-5">This one didn't count</h1>
+        <p className="text-ink-2 mt-3">
+          You did {done} of {planned} reps. Most of the session was skipped, so it wasn't saved and didn't earn XP or keep your streak.
+        </p>
+        <p className="text-ink-3 text-sm mt-3">A session counts once you do at least {needed} reps. Finish {Math.ceil(planned * TRAINING.completeAtRepShare)} or more for a full, clean session.</p>
+      </div>
+      <div className="grid gap-2.5 pb-4">
+        <Button block size="lg" onClick={onRetry}>
+          Start again
+        </Button>
+        <Button block variant="secondary" onClick={onHome}>
+          Back to Today
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Full-screen colour wash: violet while squeezing, teal while letting go. */
+function ToneGlow({ tone, paused }: { tone: 'tight' | 'loose' | 'rest'; paused: boolean }) {
+  const layer = 'absolute inset-0 pointer-events-none transition-opacity duration-500'
+  return (
+    <div aria-hidden="true">
+      <div className={layer} style={{ opacity: !paused && tone === 'tight' ? 1 : 0, background: 'radial-gradient(circle at 50% 38%, rgb(139 92 246 / 0.32), transparent 68%)' }} />
+      <div className={layer} style={{ opacity: !paused && tone === 'loose' ? 1 : 0, background: 'radial-gradient(circle at 50% 38%, rgb(45 212 191 / 0.2), transparent 68%)' }} />
+    </div>
   )
 }

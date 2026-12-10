@@ -87,7 +87,7 @@ export function defaultState(): AppState {
       discreet: false,
       haptics: true,
       tones: true,
-      voice: false,
+      voice: true,
       volume: 0.6,
       keepRunningInBackground: false,
       autoProgress: true,

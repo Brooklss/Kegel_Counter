@@ -87,6 +87,8 @@ export interface ExerciseDef {
   name: string
   /** One line for lists. */
   summary: string
+  /** One short, plain sentence: shown big and spoken before the exercise starts. */
+  say: string
   /** Step-by-step coaching. */
   howTo: string[]
   category: ExerciseCategory

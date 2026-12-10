@@ -1,6 +1,8 @@
 import { useMotionValue, type MotionValue } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EXERCISE_BY_ID } from '@/domain/exercises'
+import { TRAINING } from '@/config/training'
+import { repShare } from '@/domain/stats'
 import { isQualityExercise } from '@/domain/timeline'
 import type { CompiledWorkout, SetLog, Step } from '@/domain/types'
 
@@ -9,7 +11,10 @@ export type PlayerStatus = 'idle' | 'running' | 'paused' | 'finished'
 export interface PlayerResult {
   startedAt: string
   endedAt: string
+  /** Reached the end with at least TRAINING.completeAtRepShare of the reps actually done. */
   completed: boolean
+  /** Share of planned reps actually done (0…1). */
+  repShare: number
   durationSeconds: number
   tensionSeconds: number
   longestHoldSeconds: number
@@ -119,6 +124,11 @@ export function usePlayer(
   onEnterRef.current = onEnter
   onFinishRef.current = onFinish
 
+  const repHasTension = useMemo(
+    () => new Set(steps.filter((x) => x.repIndex >= 0 && x.tension).map((x) => `${x.blockIndex}:${x.setIndex}:${x.repIndex}`)),
+    [steps],
+  )
+
   const buildResult = useCallback(
     (completed: boolean): PlayerResult => {
       const st = r.current
@@ -130,10 +140,24 @@ export function usePlayer(
         if (!step) continue
         if (step.kind === 'hold' && step.to > 0) longestHold = Math.max(longestHold, step.seconds)
         if (step.kind === 'contract' && step.from <= 0.05 && step.to > 0 && isQualityExercise(step.exerciseId)) contractions += 1
-        if (step.repEnd) {
-          const key = `${step.blockIndex}:${step.setIndex}`
-          reps.set(key, (reps.get(key) ?? 0) + 1)
+      }
+      // A rep counts when the steps that do the work (squeeze/hold, or the whole rep
+      // for relaxation drills) were actually done. Skipping the rest after it is fine.
+      const work = new Map<string, { need: number; got: number }>()
+      steps.forEach((step, idx) => {
+        if (step.repIndex < 0) return
+        const repKey = `${step.blockIndex}:${step.setIndex}:${step.repIndex}`
+        const w = work.get(repKey) ?? { need: 0, got: 0 }
+        if (step.tension || !repHasTension.has(repKey)) {
+          w.need += 1
+          if (st.completedSteps.has(idx)) w.got += 1
         }
+        work.set(repKey, w)
+      })
+      for (const [repKey, w] of work) {
+        if (w.need === 0 || w.got < w.need) continue
+        const key = repKey.split(':').slice(0, 2).join(':')
+        reps.set(key, (reps.get(key) ?? 0) + 1)
       }
       const sets: SetLog[] = []
       let flicks = 0
@@ -153,10 +177,13 @@ export function usePlayer(
           })
         }
       }
+      const share = repShare({ sets })
       return {
         startedAt: st.startedAt,
         endedAt: new Date().toISOString(),
-        completed,
+        // Reaching the end by skipping doesn't make a session complete.
+        completed: completed && share >= TRAINING.completeAtRepShare,
+        repShare: share,
         durationSeconds: Math.round(st.activeMs / 1000),
         tensionSeconds: Math.round(st.tensionMs / 100) / 10,
         longestHoldSeconds: longestHold,
@@ -165,7 +192,7 @@ export function usePlayer(
         sets,
       }
     },
-    [workout, steps],
+    [workout, steps, repHasTension],
   )
 
   const stopTimers = () => {

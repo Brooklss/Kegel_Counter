@@ -1,4 +1,5 @@
-import { addDays, computeStreak, dayKey, parseDay, startOfDay, startOfWeek, workouts } from './stats'
+import { TRAINING } from '@/config/training'
+import { addDays, computeStreak, dayKey, parseDay, repShare, startOfDay, startOfWeek, workouts } from './stats'
 import type { SessionLog } from './types'
 
 // Game layer: XP, ranks, streak tiers and weekly quests.
@@ -155,7 +156,7 @@ export function xpLedger(sessions: SessionLog[], dailyTarget: number, today: Dat
     } else {
       const n = countPerDay.get(day) ?? 0
       countPerDay.set(day, n + 1)
-      const factor = n < target ? 1 : n < 4 ? 0.5 : 0
+      const factor = repShare(s) < TRAINING.countAtRepShare ? 0 : n < target ? 1 : n < 4 ? 0.5 : 0
       if (factor > 0) {
         items.push({ label: s.completed ? 'Session complete' : 'Partial session', xp: s.completed ? 40 : 15 })
         if (quality(s) > 0) items.push({ label: `${quality(s)} contractions`, xp: quality(s) })

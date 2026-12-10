@@ -139,7 +139,7 @@ export default function SettingsPage() {
           onChange={(v) => updateSettings({ haptics: v })}
         />
         <Toggle label="Soft tones" description="A gentle chime at each phase." checked={s.tones} onChange={(v) => updateSettings({ tones: v })} />
-        {coach.voiceSupported && <Toggle label="Voice coach" description="Spoken cues. Use headphones in public." checked={s.voice} onChange={(v) => updateSettings({ voice: v })} />}
+        {coach.voiceSupported && <Toggle label="Voice guide" description="Tells you out loud when to squeeze and when to let go, so you don't have to read. Use headphones in public." checked={s.voice} onChange={(v) => updateSettings({ voice: v })} />}
         <div className="py-2">
           <Slider
             label="Volume"

@@ -88,6 +88,11 @@ export const TRAINING = {
   /** Streak freeze days available per calendar week (Mon–Sun). */
   freezeDaysPerWeek: 1,
 
-  /** Lead-in before each exercise block, seconds. */
-  getReadySeconds: 6,
+  /** Lead-in before each exercise block, seconds (long enough for the voice guide to explain it). */
+  getReadySeconds: 8,
+
+  /** Share of planned reps that must actually be done for a session to count as complete. */
+  completeAtRepShare: 0.8,
+  /** Below this share of planned reps a live session isn't saved at all: no XP, no streak. */
+  countAtRepShare: 0.3,
 } as const
