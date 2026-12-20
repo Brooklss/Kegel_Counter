@@ -3,6 +3,7 @@ import { newlyEarned } from '@/domain/achievements'
 import { applyRating, maxLevel, newProgramState, planSession, startingLevel, type RatingOutcome } from '@/domain/engine'
 import { EXERCISE_BY_ID } from '@/domain/exercises'
 import { ensureRelaxation, PROGRAMS, PROGRAM_BY_ID } from '@/domain/programs'
+import { defaultPractice } from '@/domain/practice'
 import { defaultRecovery } from '@/domain/recovery'
 import type { BaselineTest, ProgramDef, ProgramId, Rating, SessionLog, SetLog } from '@/domain/types'
 import { store, uid, type AppState, type Settings } from './store'
@@ -305,6 +306,7 @@ export function importJson(text: string) {
     ...data,
     settings: { ...s.settings, ...data.settings },
     recovery: data.recovery ? { ...defaultRecovery(), ...data.recovery, events: data.recovery.events ?? [], deletedIds: data.recovery.deletedIds ?? [] } : s.recovery,
+    practice: data.practice ? { ...defaultPractice(), ...data.practice, sessions: data.practice.sessions ?? [], deletedSessionIds: data.practice.deletedSessionIds ?? [], stories: data.practice.stories ?? [], deletedStoryIds: data.practice.deletedStoryIds ?? [] } : s.practice,
     userId: s.userId,
     account: s.account,
   }))

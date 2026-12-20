@@ -21,9 +21,16 @@ export function LearnTab({ discreet }: { discreet: boolean }) {
                 : 'Channel urge energy into a quick Kegel or Reverse Kegel relaxation session—lowering tension while building erection rigidity and stamina.'}
             </p>
           </div>
-          <Button size="sm" className="shrink-0" onClick={() => navigate('/play')}>
-            <Icon name="play" size={16} /> Start session
-          </Button>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button size="sm" onClick={() => navigate('/play')}>
+              <Icon name="play" size={16} /> Start session
+            </Button>
+            {!discreet && (
+              <Button size="sm" variant="secondary" onClick={() => navigate('/practice')}>
+                Start-Stop &amp; reading
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 

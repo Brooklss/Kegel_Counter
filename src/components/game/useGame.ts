@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { currentPlan } from '@/data/actions'
 import { useAppState } from '@/data/store'
 import { rankFor, streakStatus, weeklyQuests, xpLedger } from '@/domain/game'
+import { practiceXp } from '@/domain/practice'
 import { recoveryXp } from '@/domain/recovery'
 import type { AppState } from '@/data/store'
 
@@ -9,13 +10,15 @@ import type { AppState } from '@/data/store'
 export function gameSnapshot(state: AppState, now = new Date()) {
   const target = currentPlan(state, now).params.sessionsPerDay
   const ledger = xpLedger(state.sessions, target, now)
-  // Quit-tracker XP (milestones, urges beaten, check-ins) counts toward the same rank.
+  // Quit-tracker & start-stop practice XP count toward the same rank.
   const recovery = recoveryXp(state.recovery, now)
+  const practice = practiceXp(state.practice)
   return {
     target,
     ledger,
     recovery,
-    rank: rankFor(ledger.total + recovery.total),
+    practice,
+    rank: rankFor(ledger.total + recovery.total + practice),
     streak: streakStatus(state.sessions, now),
     quests: weeklyQuests(state.sessions, now, target),
   }

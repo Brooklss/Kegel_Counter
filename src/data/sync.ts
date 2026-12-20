@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { BaselineTest, ProgramDef, Rating, SessionLog, SetLog } from '@/domain/types'
+import { mergePractice, type PracticeState } from '@/domain/practice'
 import { mergeRecovery, type RecoveryState } from '@/domain/recovery'
 import { platform } from '@/platform'
 import { defaultState, store, type AppState } from './store'
@@ -109,8 +110,8 @@ async function push(userId: string) {
   check(
     await sb.from('profiles').upsert({
       id: userId,
-      // The quit tracker rides along in the profile's settings JSON (merged by entry, see pull()).
-      settings: { ...s.settings, recovery: s.recovery },
+      // The quit tracker and start-stop practice ride along in the profile's settings JSON (merged by entry, see pull()).
+      settings: { ...s.settings, recovery: s.recovery, practice: s.practice },
       timezone: tz(),
       onboarded: s.onboarded,
       rhythm_best: s.rhythmBest,
@@ -240,13 +241,17 @@ async function pull(userId: string, firstLink: boolean) {
       let next: AppState = { ...s }
       const p = check<Row | null>(profile)
       // An account that has never saved settings has an empty settings object: don't let it override this device's.
-      const { recovery: remoteRecovery, ...remoteSettings } = (p?.settings ?? {}) as Record<string, unknown> & { recovery?: Partial<RecoveryState> }
+      const { recovery: remoteRecovery, practice: remotePractice, ...remoteSettings } = (p?.settings ?? {}) as Record<string, unknown> & {
+        recovery?: Partial<RecoveryState>
+        practice?: Partial<PracticeState>
+      }
       const hasRemoteSettings = Object.keys(remoteSettings).length > 0
       if (p && hasRemoteSettings && (!s.settingsUpdatedAt || String(p.updated_at) > s.settingsUpdatedAt)) {
         next.settings = { ...s.settings, ...remoteSettings }
         next.settingsUpdatedAt = String(p.updated_at)
       }
       next.recovery = mergeRecovery(s.recovery, remoteRecovery)
+      next.practice = mergePractice(s.practice, remotePractice)
       if (p?.onboarded) next.onboarded = true
       if (p?.rhythm_best) next.rhythmBest = Math.max(s.rhythmBest, Number(p.rhythm_best))
 

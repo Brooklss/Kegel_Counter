@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { newProgramState } from '@/domain/engine'
+import { defaultPractice, type PracticeState } from '@/domain/practice'
 import { defaultRecovery, type RecoveryState } from '@/domain/recovery'
 import type { BaselineTest, ProgramDef, ProgramState, SessionLog } from '@/domain/types'
 import { platform } from '@/platform'
@@ -53,6 +54,8 @@ export interface AppState {
   rhythmBest: number
   /** Quit-porn tracker (synced inside the profile row). */
   recovery: RecoveryState
+  /** Start-stop control practice & reading library (synced inside the profile row). */
+  practice: PracticeState
   /** SHA-256 of the PIN that hides the quit section on this device (never synced). */
   recoveryLock?: string
   /** Set when repeated discomfort triggered the physiotherapist note. */
@@ -109,6 +112,7 @@ export function defaultState(): AppState {
     achievements: {},
     rhythmBest: 0,
     recovery: defaultRecovery(now),
+    practice: defaultPractice(),
   }
 }
 
@@ -158,6 +162,7 @@ export const store = {
           deletedProgramIds: rest.deletedProgramIds ?? [],
           settings: { ...d.settings, ...settings },
           recovery: { ...d.recovery, ...rest.recovery },
+          practice: { ...d.practice, ...rest.practice },
         }
         // The postpartum program was retired; move anyone on it to Foundations at the same level.
         if (state.program.programId === 'postpartum') state = { ...state, program: { ...state.program, programId: 'beginner' } }

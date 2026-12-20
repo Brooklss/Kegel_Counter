@@ -288,6 +288,12 @@ export default function HomePage() {
       <SectionTitle>Explore</SectionTitle>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {showRetest && <QuickLink to="/baseline" icon="target" title="Re-test" body="4 weeks since your last baseline" highlight />}
+        <QuickLink
+          to="/practice"
+          icon="compass"
+          title={state.settings.discreet ? 'Pacing' : 'Start-Stop'}
+          body={state.settings.discreet ? 'Warm-up, pacing & reading' : 'Stamina trainer, warm-up & reads'}
+        />
         <QuickLink to="/rhythm" icon="waves" title="Rhythm" body="Follow the line, test your timing" />
         <QuickLink to="/reports" icon="file" title="Reports" body="Weekly and monthly summaries" />
         <QuickLink to="/achievements" icon="trophy" title="Milestones" body={`${Object.keys(state.achievements).length} earned`} />
