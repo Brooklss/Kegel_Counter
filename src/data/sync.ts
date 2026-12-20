@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { BaselineTest, ProgramDef, Rating, SessionLog, SetLog } from '@/domain/types'
+import { mergeRecovery, type RecoveryState } from '@/domain/recovery'
 import { platform } from '@/platform'
 import { defaultState, store, type AppState } from './store'
 import { supabase } from './supabase'
@@ -108,7 +109,8 @@ async function push(userId: string) {
   check(
     await sb.from('profiles').upsert({
       id: userId,
-      settings: s.settings,
+      // The quit tracker rides along in the profile's settings JSON (merged by entry, see pull()).
+      settings: { ...s.settings, recovery: s.recovery },
       timezone: tz(),
       onboarded: s.onboarded,
       rhythm_best: s.rhythmBest,
@@ -238,11 +240,13 @@ async function pull(userId: string, firstLink: boolean) {
       let next: AppState = { ...s }
       const p = check<Row | null>(profile)
       // An account that has never saved settings has an empty settings object: don't let it override this device's.
-      const hasRemoteSettings = p && p.settings && Object.keys(p.settings as object).length > 0
-      if (hasRemoteSettings && (!s.settingsUpdatedAt || String(p.updated_at) > s.settingsUpdatedAt)) {
-        next.settings = { ...s.settings, ...(p.settings as object) }
+      const { recovery: remoteRecovery, ...remoteSettings } = (p?.settings ?? {}) as Record<string, unknown> & { recovery?: Partial<RecoveryState> }
+      const hasRemoteSettings = Object.keys(remoteSettings).length > 0
+      if (p && hasRemoteSettings && (!s.settingsUpdatedAt || String(p.updated_at) > s.settingsUpdatedAt)) {
+        next.settings = { ...s.settings, ...remoteSettings }
         next.settingsUpdatedAt = String(p.updated_at)
       }
+      next.recovery = mergeRecovery(s.recovery, remoteRecovery)
       if (p?.onboarded) next.onboarded = true
       if (p?.rhythm_best) next.rhythmBest = Math.max(s.rhythmBest, Number(p.rhythm_best))
 

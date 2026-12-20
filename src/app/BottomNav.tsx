@@ -1,34 +1,40 @@
 import { NavLink } from 'react-router'
 import { Icon, type IconName } from '@/components/ui'
+import { useSettings } from '@/data/store'
 import { cx } from '@/lib/cx'
 import { useAppName } from './effects'
 import { Flame, RankBadge, XpBar } from '@/components/game/GameUI'
 import { useGame } from '@/components/game/useGame'
 
-const ITEMS: Array<{ to: string; label: string; icon: IconName }> = [
-  { to: '/', label: 'Today', icon: 'home' },
-  { to: '/progress', label: 'Progress', icon: 'chart' },
-  { to: '/programs', label: 'Programs', icon: 'layers' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
-]
+function useNavItems(): Array<{ to: string; label: string; icon: IconName }> {
+  const { discreet } = useSettings()
+  return [
+    { to: '/', label: 'Today', icon: 'home' },
+    { to: '/progress', label: 'Progress', icon: 'chart' },
+    { to: '/programs', label: 'Programs', icon: 'layers' },
+    { to: '/quit', label: discreet ? 'Focus' : 'Quit', icon: 'shield' },
+    { to: '/settings', label: 'Settings', icon: 'settings' },
+  ]
+}
 
 /** Tab bar at the bottom on phones and tablets. */
 export function BottomNav() {
+  const items = useNavItems()
   return (
     <nav aria-label="Main" className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-line pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto max-w-xl grid grid-cols-4">
-        {ITEMS.map((it) => (
+      <ul className="mx-auto max-w-xl grid grid-cols-5">
+        {items.map((it) => (
           <li key={it.to}>
             <NavLink
               to={it.to}
               end={it.to === '/'}
               className={({ isActive }) =>
-                cx('flex flex-col items-center gap-1 pt-2.5 pb-2 text-[0.7rem] font-medium transition-colors', isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2')
+                cx('flex flex-col items-center gap-1 pt-2.5 pb-2 text-[0.7rem] font-medium transition-colors whitespace-nowrap', isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2')
               }
             >
               {({ isActive }) => (
                 <>
-                  <span className={cx('grid place-items-center h-7 w-12 rounded-full transition-colors', isActive && 'bg-surface-2')}>
+                  <span className={cx('grid place-items-center h-7 w-11 rounded-full transition-colors', isActive && 'bg-surface-2')}>
                     <Icon name={it.icon} size={20} />
                   </span>
                   {it.label}
@@ -45,6 +51,7 @@ export function BottomNav() {
 /** Sidebar on desktop (lg and up). */
 export function SideNav() {
   const name = useAppName()
+  const items = useNavItems()
   const game = useGame()
   return (
     <nav aria-label="Main" className="no-print hidden lg:flex fixed inset-y-0 left-0 z-30 w-60 flex-col border-r border-line glass px-4 py-6">
@@ -53,7 +60,7 @@ export function SideNav() {
         <span className="font-display text-xl">{name}</span>
       </div>
       <ul className="grid gap-1">
-        {ITEMS.map((it) => (
+        {items.map((it) => (
           <li key={it.to}>
             <NavLink
               to={it.to}

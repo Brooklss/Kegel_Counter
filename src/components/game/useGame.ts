@@ -2,16 +2,20 @@ import { useEffect, useMemo, useState } from 'react'
 import { currentPlan } from '@/data/actions'
 import { useAppState } from '@/data/store'
 import { rankFor, streakStatus, weeklyQuests, xpLedger } from '@/domain/game'
+import { recoveryXp } from '@/domain/recovery'
 import type { AppState } from '@/data/store'
 
 /** Everything the game UI needs, derived from the session log. */
 export function gameSnapshot(state: AppState, now = new Date()) {
   const target = currentPlan(state, now).params.sessionsPerDay
   const ledger = xpLedger(state.sessions, target, now)
+  // Quit-tracker XP (milestones, urges beaten, check-ins) counts toward the same rank.
+  const recovery = recoveryXp(state.recovery, now)
   return {
     target,
     ledger,
-    rank: rankFor(ledger.total),
+    recovery,
+    rank: rankFor(ledger.total + recovery.total),
     streak: streakStatus(state.sessions, now),
     quests: weeklyQuests(state.sessions, now, target),
   }

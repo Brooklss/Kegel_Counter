@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { newProgramState } from '@/domain/engine'
+import { defaultRecovery, type RecoveryState } from '@/domain/recovery'
 import type { BaselineTest, ProgramDef, ProgramState, SessionLog } from '@/domain/types'
 import { platform } from '@/platform'
 
@@ -50,6 +51,10 @@ export interface AppState {
   /** achievement id → ISO time earned */
   achievements: Record<string, string>
   rhythmBest: number
+  /** Quit-porn tracker (synced inside the profile row). */
+  recovery: RecoveryState
+  /** SHA-256 of the PIN that hides the quit section on this device (never synced). */
+  recoveryLock?: string
   /** Set when repeated discomfort triggered the physiotherapist note. */
   safetyNoticeAt?: string
   safetyDismissedAt?: string
@@ -103,6 +108,7 @@ export function defaultState(): AppState {
     deletedProgramIds: [],
     achievements: {},
     rhythmBest: 0,
+    recovery: defaultRecovery(now),
   }
 }
 
@@ -151,6 +157,7 @@ export const store = {
           deletedSessionIds: rest.deletedSessionIds ?? [],
           deletedProgramIds: rest.deletedProgramIds ?? [],
           settings: { ...d.settings, ...settings },
+          recovery: { ...d.recovery, ...rest.recovery },
         }
         // The postpartum program was retired; move anyone on it to Foundations at the same level.
         if (state.program.programId === 'postpartum') state = { ...state, program: { ...state.program, programId: 'beginner' } }

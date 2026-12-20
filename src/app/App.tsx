@@ -21,8 +21,10 @@ const ProgramBuilderPage = lazy(() => import('@/pages/ProgramBuilder'))
 const BaselinePage = lazy(() => import('@/pages/Baseline'))
 const AchievementsPage = lazy(() => import('@/pages/Achievements'))
 const RhythmPage = lazy(() => import('@/pages/Rhythm'))
+const QuitPage = lazy(() => import('@/pages/Quit'))
+const QuitSosPage = lazy(() => import('@/pages/QuitSos'))
 
-const FULLSCREEN = ['/play', '/onboarding', '/report/', '/rhythm', '/baseline']
+const FULLSCREEN = ['/play', '/onboarding', '/report/', '/rhythm', '/baseline', '/quit/sos']
 
 function Shell() {
   useAppearance()
@@ -61,6 +63,8 @@ function Shell() {
             <Route path="/baseline" element={<BaselinePage />} />
             <Route path="/achievements" element={<AchievementsPage />} />
             <Route path="/rhythm" element={<RhythmPage />} />
+            <Route path="/quit" element={<QuitPage />} />
+            <Route path="/quit/sos" element={<QuitSosPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AnimatePresence>

@@ -6,13 +6,16 @@ import { Flame, QuestsCard, RankCard, StreakCard, StreakRiskBanner } from '@/com
 import { useGame } from '@/components/game/useGame'
 import { Badge, Button, Card, Icon, Page, SectionTitle, Sheet, Toggle } from '@/components/ui'
 import { currentPlan, dismissSafetyNotice, getProgram, logManualSession, rateSession, safetyNoticeActive } from '@/data/actions'
+import { useLocked, useRecovery } from '@/data/recovery'
 import { useAppState } from '@/data/store'
 import { describeChange, formatVariable, levelAssessment, nextStep, RATING_LABEL, retestDue, VARIABLE_LABEL } from '@/domain/engine'
+import { checkInFor, cleanStreak } from '@/domain/recovery'
 import { dueReminder } from '@/domain/reminders'
 import { computeStreak, dailySeries, dayKey, startOfWeek, addDays, workouts } from '@/domain/stats'
 import type { ProgramState, Rating } from '@/domain/types'
 import { cx } from '@/lib/cx'
 import { TRAINING } from '@/config/training'
+import { quitCopy } from './quit/labels'
 
 const RATINGS: Array<{ value: Rating; label: string }> = [
   { value: 'easy', label: 'Easy' },
@@ -36,6 +39,11 @@ export default function HomePage() {
   const program = getProgram(state.program.programId, state)
   const streak = computeStreak(state.sessions)
   const game = useGame()
+  const recovery = useRecovery()
+  const locked = useLocked()
+  const copy = quitCopy(state.settings.discreet)
+  const quitStreak = recovery.enabled && !locked ? cleanStreak(recovery) : null
+  const quitCheckedIn = recovery.enabled && !locked ? !!checkInFor(recovery, dayKey(new Date())) : false
   const today = dayKey(new Date())
   const todays = workouts(state.sessions).filter((s) => dayKey(s.startedAt) === today)
   const target = plan.params.sessionsPerDay
@@ -249,12 +257,48 @@ export default function HomePage() {
         <QuestsCard quests={game.quests} />
       </div>
 
+      {quitStreak && (
+        <Card className="mt-3 lg:mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <Link to="/quit" className="flex items-center gap-3.5 min-w-0 flex-1">
+            <span className="size-11 rounded-2xl bg-surface-2 border border-line grid place-items-center text-accent shrink-0">
+              <Icon name="shield" size={20} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{copy.streakNoun}</span>
+                <Badge tone="accent">{quitStreak.days} {quitStreak.days === 1 ? 'day' : 'days'}</Badge>
+                {quitCheckedIn ? <Badge tone="good">Checked in</Badge> : <Badge>Check-in ready</Badge>}
+              </div>
+              <p className="text-xs text-ink-3 mt-1 truncate">
+                {copy.goalLabel(recovery.goal)} · goal {recovery.targetDays} days · +{game.recovery.total} XP
+              </p>
+            </div>
+          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button size="sm" variant="secondary" onClick={() => navigate('/quit')}>
+              Open
+            </Button>
+            <Button size="sm" onClick={() => navigate('/quit/sos')}>
+              {copy.sosShort}
+            </Button>
+          </div>
+        </Card>
+      )}
+
       <SectionTitle>Explore</SectionTitle>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {showRetest && <QuickLink to="/baseline" icon="target" title="Re-test" body="4 weeks since your last baseline" highlight />}
         <QuickLink to="/rhythm" icon="waves" title="Rhythm" body="Follow the line, test your timing" />
         <QuickLink to="/reports" icon="file" title="Reports" body="Weekly and monthly summaries" />
         <QuickLink to="/achievements" icon="trophy" title="Milestones" body={`${Object.keys(state.achievements).length} earned`} />
+        {!recovery.enabled && (
+          <QuickLink
+            to="/quit"
+            icon="shield"
+            title={copy.title}
+            body={state.settings.discreet ? 'Daily focus & habit tracker' : 'Clean streak, SOS & battle plan'}
+          />
+        )}
         {!showRetest && <QuickLink to="/baseline" icon="target" title="Baseline test" body="Measure your hold and speed" />}
       </div>
 

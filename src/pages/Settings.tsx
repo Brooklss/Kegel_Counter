@@ -4,12 +4,16 @@ import { coach } from '@/audio/coach'
 import { Disclaimer } from '@/components/Disclaimer'
 import { Badge, Button, Card, Icon, IconButton, Page, PageHeader, SectionTitle, Sheet, Slider, Toggle } from '@/components/ui'
 import { exportJson, importJson, updateSettings } from '@/data/actions'
+import { useLocked, useRecovery } from '@/data/recovery'
 import { DEFAULT_REMINDERS, store, uid, useAppState, type Reminder, type ThemeName } from '@/data/store'
 import { signOutAndClear, syncError, syncNow, useSyncStatus } from '@/data/sync'
 import { nextReminder, buildIcs } from '@/domain/reminders'
 import { cx } from '@/lib/cx'
 import { downloadText, fileDate } from '@/lib/download'
 import { platform } from '@/platform'
+import { Link } from 'react-router'
+import { PinSheet } from './quit/LockScreen'
+import { quitCopy } from './quit/labels'
 
 const THEMES: Array<{ id: ThemeName; label: string; bg: string; a: string; b: string }> = [
   { id: 'dark', label: 'Dark calm', bg: '#0b1016', a: '#2dd4bf', b: '#8b5cf6' },
@@ -25,9 +29,13 @@ export default function SettingsPage() {
   const { user } = useAuthUser()
   const sync = useSyncStatus()
   const [confirmReset, setConfirmReset] = useState(false)
+  const [pinOpen, setPinOpen] = useState(false)
   const [pushMsg, setPushMsg] = useState<string | null>(null)
   const [importMsg, setImportMsg] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const recovery = useRecovery()
+  const locked = useLocked()
+  const copy = quitCopy(s.discreet)
 
   const setReminder = (id: string, patch: Partial<Reminder>) => updateSettings({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
   const next = s.remindersEnabled ? nextReminder(s.reminders) : null
@@ -122,7 +130,7 @@ export default function SettingsPage() {
         <div className="mt-2 divide-y divide-line">
           <Toggle
             label="Discreet mode"
-            description="Neutral words during workouts (Tighten, Hold, Relax). The app is called “Daily” with a plain icon (re-add to Home Screen to update the icon)."
+            description="Neutral words during workouts, Quit renamed to Focus, and the app called “Daily” with a plain icon (re-add to Home Screen to update the icon)."
             checked={s.discreet}
             onChange={(v) => updateSettings({ discreet: v })}
           />
@@ -268,6 +276,48 @@ export default function SettingsPage() {
         )}
       </Card>
 
+      {/* Quit / Focus */}
+      <SectionTitle>{copy.title}</SectionTitle>
+      <Card className="grid gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="font-medium flex items-center gap-2">
+              {copy.streakNoun}
+              {recovery.enabled ? <Badge tone="good">Active</Badge> : <Badge>Not started</Badge>}
+            </div>
+            <p className="text-xs text-ink-3 mt-0.5">
+              {s.discreet
+                ? 'Focus streak, triggers, plan, and lessons. Syncs with your account.'
+                : 'Streak tracker, urge SOS, trigger insights, blockers, and lessons. Syncs with your account.'}
+            </p>
+          </div>
+          <Link to="/quit" className="text-sm text-accent shrink-0 font-medium">
+            {recovery.enabled ? 'Open' : 'Set up'}
+          </Link>
+        </div>
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-line">
+          <div>
+            <div className="text-sm font-medium flex items-center gap-2">
+              Privacy PIN lock {state.recoveryLock && <Badge tone="good">On</Badge>}
+            </div>
+            <p className="text-xs text-ink-3 mt-0.5">
+              {locked
+                ? `Unlock the ${copy.tab} tab to change or remove your PIN.`
+                : `Hide the ${copy.tab} section behind a PIN on this device.`}
+            </p>
+          </div>
+          {locked ? (
+            <Link to="/quit" className="text-sm text-accent shrink-0">
+              Unlock
+            </Link>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={() => setPinOpen(true)}>
+              {state.recoveryLock ? 'Manage PIN' : 'Set PIN'}
+            </Button>
+          )}
+        </div>
+      </Card>
+
       {/* Data */}
       <SectionTitle>Your data</SectionTitle>
       <Card className="grid gap-2.5">
@@ -327,6 +377,7 @@ export default function SettingsPage() {
           </Button>
         </div>
       </Sheet>
+      <PinSheet open={pinOpen} hasPin={!!state.recoveryLock} onClose={() => setPinOpen(false)} />
     </Page>
   )
 }

@@ -43,13 +43,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 })
 
 export function IconButton({ label, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  const hasSize = /\bsize-/.test(className ?? '')
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
       className={cx(
-        'inline-grid place-items-center size-11 rounded-2xl text-ink-2 hover:text-ink hover:bg-surface transition-colors active:scale-95',
+        'inline-grid place-items-center rounded-2xl text-ink-2 hover:text-ink hover:bg-surface transition-colors active:scale-95',
+        !hasSize && 'size-11',
         className,
       )}
       {...rest}

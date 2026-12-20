@@ -1,16 +1,23 @@
 import { motion } from 'framer-motion'
+import { Link } from 'react-router'
 import { AchievementGlyph } from '@/components/AchievementBadge'
 import { QuestsCard, RankCard, StreakCard } from '@/components/game/GameUI'
 import { useGame } from '@/components/game/useGame'
-import { Page, PageHeader } from '@/components/ui'
+import { Card, Icon, Page, PageHeader } from '@/components/ui'
+import { useLocked, useRecovery } from '@/data/recovery'
 import { useAppState } from '@/data/store'
 import { ACHIEVEMENTS } from '@/domain/achievements'
+import { recoveryBadges } from '@/domain/recovery'
 import { cx } from '@/lib/cx'
 
 export default function AchievementsPage() {
-  const { achievements } = useAppState()
+  const { achievements, settings } = useAppState()
+  const recovery = useRecovery()
+  const locked = useLocked()
   const earned = ACHIEVEMENTS.filter((a) => achievements[a.id]).length
   const game = useGame()
+  const recBadges = recovery.enabled && !locked ? recoveryBadges(recovery) : []
+  const recEarned = recBadges.filter((b) => b.earned).length
   return (
     <Page>
       <PageHeader back title="Milestones" subtitle={`${earned} of ${ACHIEVEMENTS.length} reached`} />
@@ -20,6 +27,24 @@ export default function AchievementsPage() {
         <div className="lg:col-span-3">
           <QuestsCard quests={game.quests} />
         </div>
+        {recovery.enabled && !locked && (
+          <Link to="/quit" className="lg:col-span-3 block">
+            <Card className="flex items-center justify-between gap-4 hover:bg-surface-2 transition-colors">
+              <div className="flex items-center gap-3">
+                <span className="size-10 rounded-2xl bg-surface-2 grid place-items-center text-accent">
+                  <Icon name="shield" size={20} />
+                </span>
+                <div>
+                  <div className="font-medium">{settings.discreet ? 'Focus milestones' : 'Quit milestones'}</div>
+                  <div className="text-xs text-ink-3 mt-0.5">
+                    {recEarned} of {recBadges.length} reached · +{game.recovery.total} XP toward your Floor rank
+                  </div>
+                </div>
+              </div>
+              <Icon name="chevronRight" className="text-ink-3" />
+            </Card>
+          </Link>
+        )}
       </div>
       <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {ACHIEVEMENTS.map((a, i) => {
