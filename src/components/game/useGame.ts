@@ -18,7 +18,7 @@ export function gameSnapshot(state: AppState, now = new Date()) {
     ledger,
     recovery,
     practice,
-    rank: rankFor(ledger.total + recovery.total + practice),
+    rank: rankFor(ledger.total + recovery.total + practice, state.settings.discreet),
     streak: streakStatus(state.sessions, now),
     quests: weeklyQuests(state.sessions, now, target),
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { defaultRecovery, type CheckInEvent, type IfThenPlan, type RecoveryState, type SlipEvent, type UrgeEvent } from '@/domain/recovery'
 import { dayKey } from '@/domain/stats'
+import { checkAchievements } from './actions'
 import { store, uid, useAppState } from './store'
 
 // Actions for the quit tracker. Every change lands in the local store first;
@@ -28,6 +29,7 @@ export function startRecovery(opts: { goal: RecoveryState['goal']; startedAt: st
 export function logUrge(e: Omit<UrgeEvent, 'id' | 'kind' | 'updatedAt' | 'at'> & { at?: string }): UrgeEvent {
   const ev: UrgeEvent = { ...e, kind: 'urge', id: uid(), at: e.at ?? nowIso(), updatedAt: nowIso() }
   setRecovery((r) => ({ ...r, events: [...r.events, ev] }))
+  checkAchievements()
   return ev
 }
 
@@ -43,6 +45,7 @@ export function saveCheckIn(c: Pick<CheckInEvent, 'mood' | 'urge' | 'pledged'>, 
     const ev: CheckInEvent = { ...c, kind: 'checkin', day, id: existing?.id ?? uid(), at: existing?.at ?? nowIso(), updatedAt: nowIso() }
     return { ...r, events: [...r.events.filter((e) => e.id !== ev.id), ev] }
   })
+  checkAchievements()
 }
 
 export function updateRecoveryEvent(id: string, patch: Partial<Pick<UrgeEvent | SlipEvent, 'triggers' | 'place' | 'note' | 'intensity'>> & { lesson?: string }) {

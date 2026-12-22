@@ -19,15 +19,93 @@ export interface SessionXp {
 
 export const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365]
 
-const RANKS: Array<{ from: number; title: string }> = [
-  { from: 1, title: 'Rookie' },
-  { from: 3, title: 'Initiate' },
-  { from: 5, title: 'Steady' },
-  { from: 8, title: 'Solid' },
-  { from: 12, title: 'Iron' },
-  { from: 17, title: 'Steel' },
-  { from: 24, title: 'Titan' },
-  { from: 33, title: 'Legend' },
+export interface RankStage {
+  from: number
+  title: string
+  discreetTitle: string
+  /** Average timeline for a consistent user (~5–6 days/week on Floor protocols). */
+  avgTimeline: string
+  /** What reaching this XP stage signifies on average for male sexual health. */
+  meaning: string
+  discreetMeaning: string
+}
+
+// Calibrated against peer-reviewed male pelvic-floor (PFMT) & exercise-physiology
+// timelines (Dorey et al., Pastore et al., skeletal neural-vs-hypertrophy curves)
+// using the app's average earning rate (~1,200–1,600 XP/week at 5–6 days/week).
+export const RANKS: readonly RankStage[] = [
+  {
+    from: 1,
+    title: 'Pelvic Awareness',
+    discreetTitle: 'Getting Started',
+    avgTimeline: 'Day 1',
+    meaning: 'Baseline stage: locating the muscles at the base without clenching glutes, thighs, or abs, and relaxing fully after each squeeze.',
+    discreetMeaning: 'Baseline stage: learning clean muscle isolation and full relaxation after each repetition.',
+  },
+  {
+    from: 3,
+    title: 'Mind-Muscle Link',
+    discreetTitle: 'Early Focus',
+    avgTimeline: '~Days 2–4 avg',
+    meaning: 'Motor mapping begins: the nervous system learns clean squeeze-and-release timing before physical performance shifts appear.',
+    discreetMeaning: 'Motor mapping begins: building clean contraction-and-release timing before strength shifts appear.',
+  },
+  {
+    from: 5,
+    title: 'Neural Drive',
+    discreetTitle: 'Neural Sync',
+    avgTimeline: '~Weeks 1–2 avg',
+    meaning: 'Neural adaptation phase (~90% of early strength): faster motor-unit firing and cleaner isolation; noticeable sexual changes usually have not started yet.',
+    discreetMeaning: 'Neural adaptation phase: early gains come from faster nervous-system recruitment and steady form.',
+  },
+  {
+    from: 8,
+    title: 'Baseline Tone',
+    discreetTitle: 'Steady Tone',
+    avgTimeline: '~Weeks 2–4 avg',
+    meaning: 'Early neuromuscular tone: coordinated squeeze and reverse-Kegel release automate, often bringing cleaner urinary cutoff and less post-void dribble.',
+    discreetMeaning: 'Early neuromuscular tone: movement patterns automate and basic muscle coordination steadies.',
+  },
+  {
+    from: 12,
+    title: 'Early Control',
+    discreetTitle: 'Early Control',
+    avgTimeline: '~Weeks 4–6 avg',
+    meaning: 'Early functional shift: most consistent men start noticing the pre-ejaculatory buildup (~6–7/10) earlier, slight ejaculatory delay, and steadier blood trapping.',
+    discreetMeaning: 'Early functional shift: reflexes feel steadier and foundational endurance begins to show.',
+  },
+  {
+    from: 15,
+    title: 'Firm Rigidity',
+    discreetTitle: 'Core Strength',
+    avgTimeline: '~Weeks 8–10 avg',
+    meaning: 'Structural muscle growth joins neural drive: stronger bulbocavernosus and ischiocavernosus compression supports firmer erection quality and longer holds.',
+    discreetMeaning: 'Structural adaptation joins neural drive: deeper endurance and sustained hold capacity build.',
+  },
+  {
+    from: 17,
+    title: 'Lasting Stamina',
+    discreetTitle: 'Peak Conditioning',
+    avgTimeline: '~Week 12 avg (3 mo)',
+    meaning: '12-week clinical benchmark: trials at this volume show significant average gains in erection firmness (IIEF) and ejaculatory control (IELT).',
+    discreetMeaning: '12-week training benchmark: structured daily volume reaches full conditioning for strength and endurance.',
+  },
+  {
+    from: 24,
+    title: 'Full Function',
+    discreetTitle: 'Consolidated Form',
+    avgTimeline: '~Week 24 avg (6 mo)',
+    meaning: '6-month maturation benchmark: long-term studies show structural pelvic adaptations stabilize into durable erectile rigidity and reliable control.',
+    discreetMeaning: '6-month maturation benchmark: physical adaptations consolidate into reliable long-term baseline capacity.',
+  },
+  {
+    from: 33,
+    title: 'Pelvic Mastery',
+    discreetTitle: 'Long-Term Mastery',
+    avgTimeline: '~9–12+ mo avg',
+    meaning: 'Long-term maintenance stage: preserves veno-occlusive rigidity, ejaculatory latency, and pelvic relaxation while preventing detraining.',
+    discreetMeaning: 'Long-term maintenance stage: sustains deep conditioning and prevents detraining over time.',
+  },
 ]
 
 /** Total XP needed to reach `level` (level 1 = 0 XP). */
@@ -36,6 +114,8 @@ export const xpForLevel = (level: number) => 60 * (level - 1) * level
 export interface RankInfo {
   level: number
   title: string
+  avgTimeline: string
+  meaning: string
   xp: number
   /** XP earned inside the current level, and the size of the level. */
   into: number
@@ -43,16 +123,32 @@ export interface RankInfo {
   progress: number
   nextTitle: string | null
   nextTitleAt: number | null
+  nextAvgTimeline: string | null
+  nextMeaning: string | null
 }
 
-export function rankFor(xp: number): RankInfo {
+export function rankFor(xp: number, discreet = false): RankInfo {
+  const safeXp = Math.max(0, xp)
   let level = 1
-  while (xpForLevel(level + 1) <= xp) level++
-  const title = [...RANKS].reverse().find((r) => level >= r.from)!.title
+  while (xpForLevel(level + 1) <= safeXp) level++
+  const current = [...RANKS].reverse().find((r) => level >= r.from)!
   const next = RANKS.find((r) => r.from > level)
   const span = xpForLevel(level + 1) - xpForLevel(level)
-  const into = xp - xpForLevel(level)
-  return { level, title, xp, into, span, progress: into / span, nextTitle: next?.title ?? null, nextTitleAt: next?.from ?? null }
+  const into = safeXp - xpForLevel(level)
+  return {
+    level,
+    title: discreet ? current.discreetTitle : current.title,
+    avgTimeline: current.avgTimeline,
+    meaning: discreet ? current.discreetMeaning : current.meaning,
+    xp: safeXp,
+    into,
+    span,
+    progress: into / span,
+    nextTitle: next ? (discreet ? next.discreetTitle : next.title) : null,
+    nextTitleAt: next?.from ?? null,
+    nextAvgTimeline: next?.avgTimeline ?? null,
+    nextMeaning: next ? (discreet ? next.discreetMeaning : next.meaning) : null,
+  }
 }
 
 export type FlameTier = 'out' | 'spark' | 'flame' | 'blaze' | 'inferno' | 'legend'

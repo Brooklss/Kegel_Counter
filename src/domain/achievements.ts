@@ -1,10 +1,12 @@
 import type { BaselineTest, SessionLog } from './types'
+import { RANKS, xpForLevel, xpLedger } from './game'
 import { computeStreak, startOfWeek, totalsByDay, addDays, dayKey, workouts } from './stats'
 
 export interface AchievementContext {
   sessions: SessionLog[]
   baselines: BaselineTest[]
   rhythmBest: number
+  xp?: number
   today?: Date
 }
 
@@ -18,6 +20,28 @@ export interface AchievementDef {
 }
 
 const tensionMinutes = (s: SessionLog[]) => workouts(s).reduce((a, x) => a + x.tensionSeconds, 0) / 60
+const totalXp = (c: AchievementContext) => c.xp ?? xpLedger(c.sessions, 2, c.today).total
+
+const XP_MILESTONE_GLYPHS: Record<number, AchievementDef['glyph']> = {
+  5: 'spark',
+  8: 'ring',
+  12: 'wave',
+  15: 'peak',
+  17: 'rings',
+  24: 'rings',
+  33: 'peak',
+}
+
+const XP_MILESTONES: AchievementDef[] = RANKS.filter((r) => r.from >= 5).map((r) => {
+  const threshold = xpForLevel(r.from)
+  return {
+    id: `xp-${threshold}`,
+    title: `${r.title} · ${threshold.toLocaleString('en-US')} XP`,
+    description: `${r.avgTimeline} — ${r.meaning}`,
+    glyph: XP_MILESTONE_GLYPHS[r.from] ?? 'peak',
+    earned: (c) => totalXp(c) >= threshold,
+  }
+})
 
 function hadFullWeek(sessions: SessionLog[]): boolean {
   const days = totalsByDay(sessions)
@@ -68,6 +92,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     earned: (c) => workouts(c.sessions).reduce((a, s) => a + s.flicks, 0) >= 500,
   },
   { id: 'rhythm-90', title: 'In rhythm', description: 'Score 90% or more in rhythm mode.', glyph: 'spark', earned: (c) => c.rhythmBest >= 90 },
+  ...XP_MILESTONES,
 ]
 
 /** Returns ids newly earned compared with `already`. */

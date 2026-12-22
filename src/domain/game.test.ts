@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { flameTier, nextMilestone, rankFor, streakStatus, weeklyQuests, xpForLevel, xpLedger } from './game'
+import { newlyEarned } from './achievements'
+import { flameTier, nextMilestone, RANKS, rankFor, streakStatus, weeklyQuests, xpForLevel, xpLedger } from './game'
 import { repShare } from './stats'
 import type { SessionLog } from './types'
 
@@ -28,12 +29,76 @@ const s = (iso: string, extra: Partial<SessionLog> = {}): SessionLog => ({
 describe('ranks', () => {
   it('levels up on a growing curve', () => {
     expect(rankFor(0).level).toBe(1)
+    expect(rankFor(-50).level).toBe(1)
     expect(rankFor(xpForLevel(2) - 1).level).toBe(1)
     expect(rankFor(xpForLevel(2)).level).toBe(2)
-    expect(rankFor(xpForLevel(12)).title).toBe('Iron')
+    expect(rankFor(xpForLevel(12)).title).toBe('Early Control')
+    expect(rankFor(xpForLevel(17)).title).toBe('Lasting Stamina')
+    expect(rankFor(xpForLevel(24)).title).toBe('Full Function')
     const r = rankFor(xpForLevel(3) + 10)
     expect(r.into).toBe(10)
     expect(r.span).toBe(xpForLevel(4) - xpForLevel(3))
+    expect(r.meaning.length).toBeGreaterThan(20)
+    expect(r.nextTitle).toBe('Neural Drive')
+    expect(r.nextTitleAt).toBe(5)
+    expect(r.nextAvgTimeline).toBe('~Weeks 1–2 avg')
+  })
+
+  it('supports discreet titles and avoids explicit sexual terms in discreet mode', () => {
+    for (const stage of RANKS) {
+      const r = rankFor(xpForLevel(stage.from), true)
+      expect(r.title).toBe(stage.discreetTitle)
+      expect(`${r.title} ${r.meaning}`).not.toMatch(/erect|ejaculat|penis|porn|masturb|sexual/i)
+    }
+  })
+
+  it('aligns realistic average training cadence (5–6d/wk, 2x/day) with clinical sexual-health timelines', () => {
+    // Simulate 24 weeks (168 days) at ~5.7 days/week (skipping Wednesdays intermittently / Sun rest)
+    // and ramping contractions realistically from 28 to 44 across programs.
+    const start = new Date(2026, 0, 5, 8, 0) // Monday
+    const sessions: SessionLog[] = []
+    const atWeek = (weeks: number) => {
+      const end = new Date(start.getTime() + weeks * 7 * 86_400_000)
+      return xpLedger(
+        sessions.filter((x) => new Date(x.startedAt) < end),
+        2,
+        end,
+      ).total
+    }
+
+    for (let d = 0; d < 168; d++) {
+      const dow = d % 7
+      // Rest Sundays (dow === 6) and every other Wednesday (dow === 2 && week % 2 === 1)
+      const wk = Math.floor(d / 7)
+      if (dow === 6 || (dow === 2 && wk % 2 === 1)) continue
+      const contractions = Math.min(44, 28 + Math.floor(d / 7))
+      const am = new Date(start.getTime() + d * 86_400_000)
+      sessions.push(s(am.toISOString(), { contractions }))
+      // Complete second daily session on ~80% of training days
+      if (d % 5 !== 4) {
+        const pm = new Date(am.getTime() + 10 * 3600_000)
+        sessions.push(s(pm.toISOString(), { contractions }))
+      }
+    }
+
+    expect(rankFor(atWeek(2)).level).toBeGreaterThanOrEqual(5) // ~Weeks 1–2: Neural Drive
+    expect(rankFor(atWeek(4)).level).toBeGreaterThanOrEqual(8) // ~Weeks 2–4: Baseline Tone
+    expect(rankFor(atWeek(6)).level).toBeGreaterThanOrEqual(12) // ~Weeks 4–6: Early Control
+    expect(rankFor(atWeek(9)).level).toBeGreaterThanOrEqual(15) // ~Weeks 8–10: Firm Rigidity
+    expect(rankFor(atWeek(12)).level).toBeGreaterThanOrEqual(17) // ~Week 12: Lasting Stamina (RCT benchmark)
+    expect(rankFor(atWeek(24)).level).toBeGreaterThanOrEqual(24) // ~Week 24: Full Function (6-mo benchmark)
+  })
+})
+
+describe('xp milestones', () => {
+  it('unlocks clinical XP milestones at researched thresholds', () => {
+    const empty = newlyEarned({ sessions: [], baselines: [], rhythmBest: 0, xp: 0 }, {})
+    expect(empty).toEqual([])
+    const early = newlyEarned({ sessions: [], baselines: [], rhythmBest: 0, xp: xpForLevel(12) }, {})
+    expect(early).toContain(`xp-${xpForLevel(5)}`)
+    expect(early).toContain(`xp-${xpForLevel(8)}`)
+    expect(early).toContain(`xp-${xpForLevel(12)}`)
+    expect(early).not.toContain(`xp-${xpForLevel(15)}`)
   })
 })
 

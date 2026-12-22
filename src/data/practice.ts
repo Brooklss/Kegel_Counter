@@ -1,4 +1,5 @@
 import { defaultPractice, type PracticeSession, type PracticeState, type SavedStory } from '@/domain/practice'
+import { checkAchievements } from './actions'
 import { store, uid, useAppState } from './store'
 
 const nowIso = () => new Date().toISOString()
@@ -22,6 +23,7 @@ export function savePracticeSession(s: Omit<PracticeSession, 'id' | 'updatedAt'>
     sessions: [...p.sessions, entry],
     deletedSessionIds: p.deletedSessionIds.filter((x) => x !== entry.id),
   }))
+  checkAchievements()
   return entry
 }
 

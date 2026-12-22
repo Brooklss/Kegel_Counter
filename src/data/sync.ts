@@ -3,6 +3,7 @@ import type { BaselineTest, ProgramDef, Rating, SessionLog, SetLog } from '@/dom
 import { mergePractice, type PracticeState } from '@/domain/practice'
 import { mergeRecovery, type RecoveryState } from '@/domain/recovery'
 import { platform } from '@/platform'
+import { checkAchievements } from './actions'
 import { defaultState, store, type AppState } from './store'
 import { supabase } from './supabase'
 
@@ -305,6 +306,7 @@ async function pull(userId: string, firstLink: boolean) {
     },
     { dirty: false },
   )
+  checkAchievements()
 }
 
 function mergeById<T extends { id: string; updatedAt: string; syncedAt?: string }>(local: T[], remote: T[], now: string): T[] {

@@ -2,9 +2,10 @@ import { TRAINING } from '@/config/training'
 import { newlyEarned } from '@/domain/achievements'
 import { applyRating, maxLevel, newProgramState, planSession, startingLevel, type RatingOutcome } from '@/domain/engine'
 import { EXERCISE_BY_ID } from '@/domain/exercises'
+import { xpLedger } from '@/domain/game'
 import { ensureRelaxation, PROGRAMS, PROGRAM_BY_ID } from '@/domain/programs'
-import { defaultPractice } from '@/domain/practice'
-import { defaultRecovery } from '@/domain/recovery'
+import { defaultPractice, practiceXp } from '@/domain/practice'
+import { defaultRecovery, recoveryXp } from '@/domain/recovery'
 import type { BaselineTest, ProgramDef, ProgramId, Rating, SessionLog, SetLog } from '@/domain/types'
 import { store, uid, type AppState, type Settings } from './store'
 
@@ -283,7 +284,10 @@ export function recordRhythm(score: number, durationSeconds: number, tensionSeco
 
 export function checkAchievements(): string[] {
   const s = store.get()
-  const fresh = newlyEarned({ sessions: s.sessions, baselines: s.baselines, rhythmBest: s.rhythmBest }, s.achievements)
+  const now = new Date()
+  const target = currentPlan(s, now).params.sessionsPerDay
+  const xp = xpLedger(s.sessions, target, now).total + recoveryXp(s.recovery, now).total + practiceXp(s.practice)
+  const fresh = newlyEarned({ sessions: s.sessions, baselines: s.baselines, rhythmBest: s.rhythmBest, xp, today: now }, s.achievements)
   if (fresh.length) {
     const at = nowIso()
     store.set((st) => ({ ...st, achievements: { ...st.achievements, ...Object.fromEntries(fresh.map((id) => [id, at])) } }))
@@ -310,6 +314,7 @@ export function importJson(text: string) {
     userId: s.userId,
     account: s.account,
   }))
+  checkAchievements()
 }
 
 export { TRAINING }
