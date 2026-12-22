@@ -4,14 +4,13 @@ import { useNavigate } from 'react-router'
 import { coach } from '@/audio/coach'
 import { AccountBadge } from '@/components/AccountBadge'
 import { Badge, Button, Card, Icon, IconButton } from '@/components/ui'
-import { useLocked, useRecovery, updateRecovery } from '@/data/recovery'
+import { ensureStarted, useLocked, useRecovery } from '@/data/recovery'
 import { useAppState } from '@/data/store'
 import { SOS_ACTIONS } from '@/domain/recovery'
 import { pad2 } from '@/domain/stats'
 import { cx } from '@/lib/cx'
 import { platform } from '@/platform'
-import { quitCopy } from './quit/labels'
-import { LockScreen } from './quit/LockScreen'
+import { useWakeLock } from '@/player/usePlayer'
 import { LogSlipSheet, LogUrgeSheet } from './quit/LogSheets'
 
 interface BreathPhase {
@@ -27,17 +26,17 @@ interface BreathPhase {
 const CYCLE: BreathPhase[] = [
   {
     label: 'Breathe in',
-    hint: 'Slow belly breath in. Let your pelvic floor drop and soften.',
-    discreetHint: 'Slow belly breath in. Let shoulders and muscles soften.',
+    hint: 'Slowly, into your belly.',
+    discreetHint: 'Slowly, into your belly.',
     seconds: 4,
     from: 0,
     to: 1,
     cue: 'release',
   },
   {
-    label: 'Hold gently',
-    hint: 'Stay still. Notice the urge like a wave without fighting it.',
-    discreetHint: 'Pause gently. Notice the thought without acting on it.',
+    label: 'Hold',
+    hint: 'Stay still. Let the urge be there.',
+    discreetHint: 'Stay still. Let the thought be there.',
     seconds: 4,
     from: 1,
     to: 1,
@@ -45,8 +44,8 @@ const CYCLE: BreathPhase[] = [
   },
   {
     label: 'Breathe out',
-    hint: 'Long slow exhale. Drop your shoulders and unclench your jaw.',
-    discreetHint: 'Long slow exhale. Relax your jaw and hands.',
+    hint: 'Long and slow. Drop your shoulders.',
+    discreetHint: 'Long and slow. Drop your shoulders.',
     seconds: 6,
     from: 1,
     to: 0,
@@ -61,7 +60,7 @@ export default function QuitSosPage() {
   const locked = useLocked()
   const reduced = useReducedMotion() ?? false
   const discreet = state.settings.discreet
-  const copy = quitCopy(discreet)
+  useWakeLock(true)
 
   const [elapsedSec, setElapsedSec] = useState(0)
   const [phaseIndex, setPhaseIndex] = useState(0)
@@ -79,7 +78,6 @@ export default function QuitSosPage() {
   soundRef.current = soundOn
 
   useEffect(() => {
-    if (locked) return
     const t0 = performance.now()
     let raf = 0
     let lastPhase = -1
@@ -133,19 +131,17 @@ export default function QuitSosPage() {
       platform.haptics.stop()
       coach.silence()
     }
-  }, [locked, progress, state.settings.haptics, state.settings.volume])
-
-  if (locked) return <LockScreen discreet={discreet} />
+  }, [progress, state.settings.haptics, state.settings.volume])
 
   const phase = CYCLE[phaseIndex]
   const mins = Math.floor(elapsedSec / 60)
   const secs = elapsedSec % 60
   const waveNote =
     elapsedSec >= 300
-      ? 'Five minutes in. Most urges lose intensity right around now.'
+      ? 'Five minutes done. You are doing it. Aim for ten.'
       : elapsedSec >= 120
-        ? 'Two minutes ridden out. Stay with the breath.'
-        : 'Urges peak and fall like waves—usually within 3 to 10 minutes.'
+        ? 'Two minutes done. Keep breathing with the circle.'
+        : 'This will pass. Give it 10 minutes before you decide anything.'
 
   const toggleAction = (id: string) => setDoneActions((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]))
 
@@ -185,7 +181,7 @@ export default function QuitSosPage() {
         </div>
       </div>
 
-      <main className="flex-1 w-full max-w-xl mx-auto px-5 pb-8 pt-2 flex flex-col items-center">
+      <main className="flex-1 w-full max-w-xl mx-auto px-5 pt-2 flex flex-col items-center">
         {/* Breathing orb */}
         <div className="relative size-56 grid place-items-center my-2 select-none" aria-live="off">
           <motion.div className="absolute inset-4 rounded-full bg-accent-gradient blur-3xl" style={{ opacity: glow, scale }} />
@@ -201,8 +197,8 @@ export default function QuitSosPage() {
           <p className="text-xs text-ink-3 mt-2">{waveNote}</p>
         </div>
 
-        {/* Personal anchor: reasons / letter / plans */}
-        {(recovery.reasons.length > 0 || recovery.letter || recovery.plans.length > 0) && (
+        {/* Personal anchor: reasons / letter / plans. Kept private while the section is PIN-locked; the help itself never is. */}
+        {!locked && (recovery.reasons.length > 0 || recovery.letter || recovery.plans.length > 0) && (
           <Card tone="accent" className="w-full mt-6">
             {recovery.reasons.length > 0 && !discreet && (
               <div className="flex items-start justify-between gap-3">
@@ -240,7 +236,7 @@ export default function QuitSosPage() {
 
         {/* Pattern interrupts */}
         <Card className="w-full mt-4">
-          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3 mb-2.5">Change your state right now</div>
+          <div className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3 mb-2.5">Do one of these now</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {SOS_ACTIONS.map((a) => {
               const checked = doneActions.includes(a.id)
@@ -262,9 +258,9 @@ export default function QuitSosPage() {
           </div>
           <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-line/60">
             <Button size="sm" variant="secondary" className="flex-1" onClick={() => navigate('/play')}>
-              <Icon name="play" size={14} /> {discreet ? 'Start short session' : 'Channel into Floor session'}
+              <Icon name="play" size={14} /> {discreet ? 'Start short session' : 'Do a Floor session'}
             </Button>
-            {smsHref && (
+            {smsHref && !locked && (
               <a
                 href={smsHref}
                 className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm rounded-xl bg-surface-2 text-ink border border-line hover:bg-surface font-medium"
@@ -276,11 +272,11 @@ export default function QuitSosPage() {
         </Card>
 
         {/* Outcome actions */}
-        <div className="w-full grid gap-2.5 mt-6">
+        <div className="sticky bottom-0 z-10 w-full grid grid-cols-[1fr_auto] gap-2 mt-4 py-3 bg-bg">
           <Button size="lg" block onClick={() => setUrgeOpen(true)}>
-            <Icon name="check" size={18} /> The {copy.urgeNoun} passed (+10 XP)
+            <Icon name="check" size={18} /> It passed
           </Button>
-          <Button size="md" variant="ghost" block onClick={() => setSlipOpen(true)}>
+          <Button size="lg" variant="secondary" onClick={() => setSlipOpen(true)}>
             I {discreet ? 'had a setback' : 'slipped'}
           </Button>
         </div>
@@ -292,8 +288,8 @@ export default function QuitSosPage() {
         discreet={discreet}
         onClose={() => setUrgeOpen(false)}
         onSaved={() => {
-          if (!recovery.enabled) updateRecovery({ enabled: true })
-          navigate('/quit', { replace: true })
+          ensureStarted()
+          navigate('/quit', { replace: true, state: { won: true } })
         }}
       />
       <LogSlipSheet
@@ -301,7 +297,7 @@ export default function QuitSosPage() {
         discreet={discreet}
         onClose={() => setSlipOpen(false)}
         onSaved={() => {
-          if (!recovery.enabled) updateRecovery({ enabled: true })
+          ensureStarted()
           navigate('/quit', { replace: true })
         }}
       />

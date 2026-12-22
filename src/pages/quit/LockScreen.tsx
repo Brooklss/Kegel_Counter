@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Button, Card, Icon, Page, PageHeader, Sheet } from '@/components/ui'
 import { eraseRecovery, setLockPin, tryUnlock } from '@/data/recovery'
 
@@ -6,6 +7,7 @@ export function LockScreen({ discreet }: { discreet: boolean }) {
   const [pin, setPin] = useState('')
   const [err, setErr] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
+  const navigate = useNavigate()
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -50,11 +52,14 @@ export function LockScreen({ discreet }: { discreet: boolean }) {
           Forgot PIN?
         </button>
       </Card>
+      <Button variant="secondary" block className="mt-3" onClick={() => navigate('/quit/sos')}>
+        <Icon name="shield" size={18} /> Open SOS without a PIN
+      </Button>
 
       <Sheet open={confirmClear} onClose={() => setConfirmClear(false)} title="Forgot your PIN?">
         <p className="text-sm text-ink-2">
-          For privacy, the PIN cannot be recovered. You can only remove the lock by clearing your {discreet ? 'Focus' : 'Quit'} tracker data on this device. Your
-          pelvic-floor workouts stay untouched.
+          We can't show you your PIN. The only way to remove it is to delete all your {discreet ? 'Focus' : 'Quit'} data: streak, log, plans and notes. If you are
+          signed in, it is deleted from your account and your other devices too. This can't be undone. Your workouts are not touched.
         </p>
         <div className="grid gap-2.5 mt-6">
           <Button
@@ -64,7 +69,7 @@ export function LockScreen({ discreet }: { discreet: boolean }) {
               setConfirmClear(false)
             }}
           >
-            Clear {discreet ? 'Focus' : 'Quit'} data &amp; remove PIN
+            Delete {discreet ? 'Focus' : 'Quit'} data and remove PIN
           </Button>
           <Button variant="secondary" onClick={() => setConfirmClear(false)}>
             Cancel

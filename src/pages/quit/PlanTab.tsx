@@ -3,6 +3,7 @@ import { Badge, Button, Card, Icon, IconButton, SectionTitle, Sheet } from '@/co
 import { addPlan, eraseRecovery, removePlan, toggleChecklist, updateRecovery } from '@/data/recovery'
 import {
   CHECKLIST,
+  cleanStreak,
   earliestStart,
   PLAN_IDEAS,
   REASON_IDEAS,
@@ -63,6 +64,12 @@ export function PlanTab({
     setWhen('')
     setThen('')
   }
+
+  // Opens the phone's messages app with a draft; nothing is sent by Floor.
+  const phone = recovery.partnerPhone.replace(/[^+\d]/g, '')
+  const { days } = cleanStreak(recovery)
+  const updateText = `Quick update: day ${days} of my ${recovery.targetDays}-day goal. Thanks for having my back.`
+  const updateHref = phone ? `sms:${phone}?body=${encodeURIComponent(updateText)}` : null
 
   const checkDone = recovery.checklist.length
   const minDate = dayKey(earliestStart())
@@ -214,7 +221,7 @@ export function PlanTab({
           </span>
         }
       >
-        Environment &amp; blockers
+        Make it harder to slip
       </SectionTitle>
       <div className="grid gap-2">
         {CHECKLIST.map((item) => {
@@ -227,7 +234,7 @@ export function PlanTab({
                   type="button"
                   role="checkbox"
                   aria-checked={done}
-                  aria-label={`Mark "${item.title}" complete`}
+                  aria-label={`Mark "${(discreet && item.discreetTitle) || item.title}" done`}
                   onClick={() => toggleChecklist(item.id)}
                   className={cx(
                     'size-6 rounded-lg border grid place-items-center shrink-0 transition-colors',
@@ -242,7 +249,7 @@ export function PlanTab({
                   onClick={() => setOpenItem(open ? null : item.id)}
                   className="flex-1 text-left flex items-center justify-between gap-2 min-w-0"
                 >
-                  <span className={cx('font-medium text-sm', done && 'line-through text-ink-3')}>{item.title}</span>
+                  <span className={cx('font-medium text-sm', done && 'line-through text-ink-3')}>{(discreet && item.discreetTitle) || item.title}</span>
                   <Icon name={open ? 'chevronLeft' : 'chevronRight'} size={16} className={cx('text-ink-3 shrink-0', open && '-rotate-90')} />
                 </button>
               </div>
@@ -256,7 +263,7 @@ export function PlanTab({
       <SectionTitle>Accountability partner</SectionTitle>
       <Card>
         <p className="text-xs text-ink-3 mb-3">
-          Add a trusted friend, brother, or mentor. You get a 1-tap text button during SOS emergencies.
+          Add someone you trust. You can text them with one tap from SOS.
         </p>
         <div className="grid sm:grid-cols-2 gap-2.5">
           <label className="block">
@@ -285,6 +292,14 @@ export function PlanTab({
             />
           </label>
         </div>
+        {updateHref && (
+          <a
+            href={updateHref}
+            className="mt-3 flex items-center justify-center gap-2 h-11 rounded-2xl border border-line bg-surface-2 text-sm font-medium text-ink hover:bg-surface"
+          >
+            <Icon name="phone" size={16} /> Text {recovery.partnerName || 'them'} how you're doing
+          </a>
+        )}
         <div className="flex items-center justify-between mt-3">
           <span className="text-xs text-good">{partnerSaved ? 'Saved' : ''}</span>
           <Button
@@ -344,7 +359,7 @@ export function PlanTab({
         <div className="flex items-center justify-between gap-3 pt-2 border-t border-line/60">
           <div>
             <div className="text-sm font-medium">Start date</div>
-            <div className="text-xs text-ink-3">Clean time counts from here (or last {copy.slipNoun}).</div>
+            <div className="text-xs text-ink-3">Your streak counts from here (or last {copy.slipNoun}).</div>
           </div>
           <input
             type="date"

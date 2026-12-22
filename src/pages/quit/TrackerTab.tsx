@@ -8,6 +8,7 @@ import {
   checkInStreak,
   cleanDayTotals,
   cleanStreak,
+  isRiskyNow,
   MILESTONE_NOTE,
   monthCells,
   nextQuitMilestone,
@@ -67,6 +68,8 @@ export function TrackerTab({
   const xp = recoveryXp(recovery, now)
   const badges = useMemo(() => recoveryBadges(recovery, now), [recovery, now])
 
+  const risky = isRiskyNow(recovery, now)
+
   // Check-in state for today
   const todayKey = dayKey(now)
   const todayCheckIn = checkInFor(recovery, todayKey)
@@ -98,6 +101,15 @@ export function TrackerTab({
 
   return (
     <>
+      {risky && (
+        <Card className="mb-3 border-warn/40 flex items-start gap-3 py-4">
+          <Icon name="bell" className="text-warn shrink-0 mt-0.5" />
+          <p className="text-sm text-ink-2">
+            <span className="font-medium text-ink">Heads up: this is your risky time of day.</span>{' '}
+            {recovery.plans[0] ? `Your plan: when ${recovery.plans[0].when}, then ${recovery.plans[0].then}.` : 'Leave your phone in another room, or do something with other people.'}
+          </p>
+        </Card>
+      )}
       <div className="lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-4 lg:items-start">
         {/* Hero streak card */}
         <Card tone="accent" className="relative overflow-hidden p-6 lg:p-8">
@@ -160,13 +172,13 @@ export function TrackerTab({
                 <dd className="font-display text-xl tabular mt-0.5">{streak.bestDays}d</dd>
               </div>
               <div>
-                <dt className="text-[0.7rem] text-ink-3">Clean days</dt>
+                <dt className="text-[0.7rem] text-ink-3">{copy.cleanDays}</dt>
                 <dd className="font-display text-xl tabular mt-0.5">
                   {totals.clean}/{totals.tracked}
                 </dd>
               </div>
               <div>
-                <dt className="text-[0.7rem] text-ink-3">{copy.urgesPlural}</dt>
+                <dt className="text-[0.7rem] text-ink-3 first-letter:uppercase">{copy.urgesPlural}</dt>
                 <dd className="font-display text-xl tabular mt-0.5">{urgeCount}</dd>
               </div>
             </dl>
@@ -287,7 +299,7 @@ export function TrackerTab({
               </div>
             ) : (
               <p className="text-sm text-ink-3 mt-2">
-                Set your reasons, If-Then rules, and environment blockers in the <strong className="text-ink">Plan</strong> tab.
+                Add your reasons and your plan in the <strong className="text-ink">Plan</strong> tab.
               </p>
             )}
           </Card>
@@ -315,7 +327,7 @@ export function TrackerTab({
           </div>
         }
       >
-        Clean calendar
+        {discreet ? 'Calendar' : 'Clean calendar'}
       </SectionTitle>
       <Card>
         <div className="grid grid-cols-7 gap-1.5 text-center text-[0.65rem] text-ink-3 mb-2">
@@ -345,7 +357,7 @@ export function TrackerTab({
         </div>
         <div className="flex flex-wrap gap-4 mt-4 text-xs text-ink-3">
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-good" /> Clean
+            <span className="size-2.5 rounded-full bg-good" /> {copy.cleanDay}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full bg-warn" /> {copy.slipTitle}
@@ -373,7 +385,7 @@ export function TrackerTab({
               <Icon name={b.earned ? 'check' : 'target'} size={17} />
             </div>
             <div className="text-sm font-medium mt-2.5">{b.title}</div>
-            <div className="text-xs text-ink-3 mt-0.5">{b.body}</div>
+            <div className="text-xs text-ink-3 mt-0.5">{copy.badge(b.body)}</div>
           </Card>
         ))}
       </div>

@@ -80,11 +80,13 @@ export function toggleChecklist(id: string) {
 
 /** Erase all quit data (everywhere, once synced) and turn the feature off. */
 export function eraseRecovery() {
-  store.set((s) => ({
-    ...s,
-    recoveryLock: undefined,
-    recovery: { ...defaultRecovery(), profileUpdatedAt: nowIso(), deletedIds: [...s.recovery.deletedIds, ...s.recovery.events.map((e) => e.id)] },
-  }))
+  const now = nowIso()
+  store.set((s) => ({ ...s, recoveryLock: undefined, recovery: { ...defaultRecovery(now), profileUpdatedAt: now, erasedAt: now } }))
+}
+
+/** Turn the tracker on without the setup steps (someone who went straight to SOS). Clean time starts now. */
+export function ensureStarted() {
+  if (!store.get().recovery.enabled) updateRecovery({ enabled: true, startedAt: nowIso() })
 }
 
 // ── Privacy lock ───────────────────────────────────────────────────────────

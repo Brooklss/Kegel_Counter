@@ -5,6 +5,7 @@ import {
   cleanStreak,
   defaultRecovery,
   insights,
+  isRiskyNow,
   mergeRecovery,
   nextQuitMilestone,
   RECOVERY_LESSONS,
@@ -113,6 +114,15 @@ describe('merge', () => {
     expect(m.events.map((e) => e.id)).toEqual(['b'])
   })
 
+  it('never brings erased entries back, however many there were', () => {
+    const many = Array.from({ length: 800 }, (_, i) => urge(`u${i}`, '2026-12-02'))
+    const erased = { ...defaultRecovery(at('2026-12-10')), profileUpdatedAt: at('2026-12-10'), erasedAt: at('2026-12-10') }
+    const m = mergeRecovery(erased, rec({ events: [...many, urge('later', '2026-12-11')] }))
+    expect(m.events.map((e) => e.id)).toEqual(['later'])
+    expect(m.enabled).toBe(false)
+    expect(mergeRecovery(rec({ events: many }), m).events.map((e) => e.id)).toEqual(['later'])
+  })
+
   it('leaves local data alone when the account has none', () => {
     const local = rec({ reasons: ['mine'] })
     expect(mergeRecovery(local, undefined)).toBe(local)
@@ -127,5 +137,14 @@ describe('lessons and help', () => {
       const joined = [l.discreetTitle, l.discreetSummary, ...l.discreetPoints].join(' ')
       expect(joined).not.toMatch(/porn|erect|masturb|ejaculat|penis/i)
     }
+  })
+})
+
+describe('risky time', () => {
+  it('warns only inside the busiest time of day', () => {
+    const r = rec({ events: [urge('a', '2026-12-05', 22), urge('b', '2026-12-06', 23)] })
+    expect(isRiskyNow(r, new Date(at('2026-12-07', 21)))).toBe(true)
+    expect(isRiskyNow(r, new Date(at('2026-12-07', 9)))).toBe(false)
+    expect(isRiskyNow(rec(), new Date(at('2026-12-07', 21)))).toBe(false)
   })
 })

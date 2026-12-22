@@ -7,6 +7,7 @@ import {
   insights,
   PLACES,
   riskiestTime,
+  triggerLabel,
   TRIGGERS,
   type RecoveryEvent,
   type RecoveryState,
@@ -79,11 +80,18 @@ export function LogInsightsTab({
 
       {/* Overview Stats */}
       <Card className="grid grid-cols-2 sm:grid-cols-4 gap-5">
-        <Stat label={copy.urgesPlural} value={ins.urgesBeaten} />
+        <Stat label={copy.urgesPlural.replace(/^./, (c) => c.toUpperCase())} value={ins.urgesBeaten} />
         <Stat label={discreet ? 'Setbacks' : 'Slips'} value={ins.slips} />
-        <Stat label="Resist rate" value={ins.resistRate != null ? Math.round(ins.resistRate * 100) : 0} unit="%" />
+        {ins.resistRate != null ? (
+          <Stat label="Resisted" value={Math.round(ins.resistRate * 100)} unit="%" />
+        ) : (
+          <div>
+            <div className="text-xs text-ink-3 mb-1">Resisted</div>
+            <div className="font-display text-[1.75rem] leading-none text-ink-3">–</div>
+          </div>
+        )}
         <Stat
-          label="Events this week"
+          label="Logged this week"
           value={ins.thisWeek}
           delta={{ value: ins.thisWeek - ins.lastWeek, goodWhenUp: false }}
         />
@@ -93,8 +101,8 @@ export function LogInsightsTab({
         <Card className="mt-3 border-warn/40 flex items-start gap-3">
           <Icon name="compass" className="text-warn shrink-0 mt-0.5" />
           <div className="text-sm text-ink-2">
-            <span className="font-medium text-ink">Highest-risk window: {risky.label} ({risky.range}).</span>{' '}
-            {risky.count} logged {copy.urgeNoun}s/events happened here{ins.avgIntensity != null ? ` · avg strength ${ins.avgIntensity.toFixed(1)}/5` : ''}. Keep an If-Then plan ready for these hours.
+            <span className="font-medium text-ink">Your risky time: {risky.label} ({risky.range}).</span>{' '}
+            {risky.count} of your logs are from these hours. Plan something else to do then.
           </div>
         </Card>
       )}
@@ -151,7 +159,7 @@ export function LogInsightsTab({
                 return (
                   <li key={t.label}>
                     <div className="flex justify-between text-xs mb-1">
-                      <span className="text-ink">{t.label}</span>
+                      <span className="text-ink">{triggerLabel(t.label, discreet)}</span>
                       <span className="text-ink-3 tabular">
                         {t.count}
                         {t.slips > 0 ? ` (${t.slips} ${copy.slipNoun})` : ''}
@@ -170,7 +178,7 @@ export function LogInsightsTab({
         <Card>
           <h3 className="font-medium mb-3">Common places</h3>
           {ins.places.length === 0 ? (
-            <p className="text-sm text-ink-3">Tag places when logging to uncover environmental hotspots.</p>
+            <p className="text-sm text-ink-3">Add a place when you log, and you will see where it happens most.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {ins.places.map((p) => (
@@ -234,7 +242,7 @@ export function LogInsightsTab({
                   <span className="text-xs text-ink-3 shrink-0">{dateStr}</span>
                 </div>
                 {ev.triggers.length > 0 && (
-                  <div className="text-xs text-ink-2 mt-2">{ev.triggers.join(' · ')}</div>
+                  <div className="text-xs text-ink-2 mt-2">{ev.triggers.map((t) => triggerLabel(t, discreet)).join(' · ')}</div>
                 )}
                 {isSlip && ev.lesson && (
                   <div className="text-xs text-good mt-1.5">Next time: {ev.lesson}</div>
@@ -265,7 +273,7 @@ export function LogInsightsTab({
                         on ? 'bg-surface-2 border-accent/60 text-ink' : 'border-line bg-surface text-ink-3',
                       )}
                     >
-                      {t}
+                      {triggerLabel(t, discreet)}
                     </button>
                   )
                 })}

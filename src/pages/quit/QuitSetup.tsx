@@ -43,12 +43,12 @@ export function QuitSetup({ discreet }: { discreet: boolean }) {
           <Icon name="shield" className="text-accent shrink-0 mt-0.5" />
           <div className="text-sm text-ink-2">
             <p className="font-medium text-ink">
-              {discreet ? 'Pair daily focus with your routine' : 'Why pair quitting porn with Floor'}
+              {discreet ? 'How it helps' : 'What you get'}
             </p>
             <p className="mt-1">
               {discreet
-                ? 'Stepping away from high-stimulation triggers calms your nervous system and keeps your daily progress steady. Everything syncs privately with your account.'
-                : 'Cutting out porn calms over-stimulated arousal pathways, improves real-partner rigidity, and prevents chronic pelvic-floor tension—amplifying your Floor training.'}
+                ? 'A streak to keep, an SOS button for hard moments, and a log that shows your patterns. If you sign in, it is saved to your account.'
+                : 'A clean streak, an SOS button for when an urge hits, a log that shows what sets you off, and a plan. You can hide it behind a PIN. If you sign in, it is saved to your account.'}
             </p>
           </div>
         </div>

@@ -1,8 +1,10 @@
-import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
-import { Button, Icon, IconButton, Page, PageHeader, Segmented } from '@/components/ui'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Confetti } from '@/components/game/GameUI'
+import { Button, Card, Icon, IconButton, Page, PageHeader, Segmented } from '@/components/ui'
 import { lockNow, useLocked, useRecovery } from '@/data/recovery'
 import { useAppState } from '@/data/store'
+import { urges } from '@/domain/recovery'
 import { quitCopy } from './quit/labels'
 import { LearnTab } from './quit/LearnTab'
 import { LockScreen } from './quit/LockScreen'
@@ -30,6 +32,13 @@ export default function QuitPage() {
 
   const [urgeOpen, setUrgeOpen] = useState(false)
   const [slipOpen, setSlipOpen] = useState(false)
+  const location = useLocation()
+  const [won, setWon] = useState(() => !!(location.state as { won?: boolean } | null)?.won)
+  const beaten = urges(recovery).length
+  // The browser keeps history state across reloads: clear it so the win shows once.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname + location.search, { replace: true, state: null })
+  }, [location, navigate])
 
   if (locked) return <LockScreen discreet={discreet} />
   if (!recovery.enabled) return <QuitSetup discreet={discreet} />
@@ -52,6 +61,29 @@ export default function QuitPage() {
           </div>
         }
       />
+
+      {won && (
+        <>
+          <Confetti />
+          <Card tone="accent" className="mb-5 flex items-center gap-3.5" role="status">
+            <span className="size-11 rounded-full bg-accent-gradient text-on-accent grid place-items-center shrink-0">
+              <Icon name="trophy" size={20} />
+            </span>
+            <div className="flex-1 min-w-0">
+              <p className="font-medium">You won that one.</p>
+              <p className="text-sm text-ink-2">
+                {beaten === 1 ? 'Your first one. The next will be easier to face.' : `${beaten} ${copy.urgesPlural} so far.`}
+              </p>
+            </div>
+            <IconButton
+              label="Dismiss"
+              onClick={() => setWon(false)}
+            >
+              <Icon name="close" size={18} />
+            </IconButton>
+          </Card>
+        </>
+      )}
 
       <Segmented
         label="Sections"
@@ -87,9 +119,9 @@ export default function QuitPage() {
 
       {tab === 'plan' && <PlanTab recovery={recovery} discreet={discreet} hasPin={!!state.recoveryLock} />}
 
-      {tab === 'learn' && <LearnTab discreet={discreet} />}
+      {tab === 'learn' && <LearnTab discreet={discreet} goal={recovery.goal} />}
 
-      <LogUrgeSheet open={urgeOpen} discreet={discreet} onClose={() => setUrgeOpen(false)} />
+      <LogUrgeSheet open={urgeOpen} discreet={discreet} onClose={() => setUrgeOpen(false)} onSaved={() => setWon(true)} />
       <LogSlipSheet open={slipOpen} discreet={discreet} onClose={() => setSlipOpen(false)} />
     </Page>
   )

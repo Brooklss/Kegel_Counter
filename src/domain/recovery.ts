@@ -80,6 +80,8 @@ export interface RecoveryState {
   events: RecoveryEvent[]
   /** Tombstones, so a deleted entry isn't brought back by another device. */
   deletedIds: string[]
+  /** Everything logged up to this moment was erased by the user, on every device. */
+  erasedAt?: string
 }
 
 export function defaultRecovery(now = new Date().toISOString()): RecoveryState {
@@ -121,6 +123,9 @@ export const TRIGGERS = [
   'Procrastinating',
 ] as const
 
+/** Trigger name to show on screen; discreet mode avoids the one explicit word. */
+export const triggerLabel = (t: string, discreet: boolean) => (discreet && t === 'Horny' ? 'Restless' : t)
+
 export const PLACES = ['Bed', 'Bathroom', 'Desk', 'Couch', 'Out', 'Other'] as const
 
 export const REASON_IDEAS = [
@@ -148,6 +153,8 @@ export const PLAN_IDEAS: Array<Omit<IfThenPlan, 'id'>> = [
 export interface ChecklistItem {
   id: string
   title: string
+  /** Neutral title for discreet mode. */
+  discreetTitle?: string
   how: string
 }
 
@@ -155,6 +162,7 @@ export const CHECKLIST: ChecklistItem[] = [
   {
     id: 'blocker-phone',
     title: 'Block adult sites on your phone',
+    discreetTitle: 'Set up a blocker on your phone',
     how: 'iPhone: Settings → Screen Time → Content & Privacy Restrictions → App Store, Media, Web & Games → Web Content → Limit Adult Websites. Let someone else set the passcode. Android: Settings → Network → Private DNS → enter family.cloudflare-dns.com.',
   },
   {
@@ -175,7 +183,7 @@ export const CHECKLIST: ChecklistItem[] = [
   {
     id: 'bedroom',
     title: 'Phone sleeps outside the bedroom',
-    how: 'Charge it in another room, and use a cheap alarm clock. Most slips happen in bed, late at night.',
+    how: 'Charge it in another room and use a cheap alarm clock. Being in bed with a phone late at night is a hard place to say no.',
   },
   {
     id: 'evenings',
@@ -185,12 +193,12 @@ export const CHECKLIST: ChecklistItem[] = [
   {
     id: 'tell',
     title: 'Tell one person you trust',
-    how: 'A friend, partner, brother or counsellor. Ask them to check in once a week. Secrets keep habits strong.',
+    how: 'A friend, partner, brother or counsellor. Ask them to check in once a week. It gets easier when you are not hiding it.',
   },
   {
     id: 'body',
     title: 'Move every day',
-    how: 'A walk, a workout or your Floor sessions. Exercise lowers stress and urges, and builds the self-control muscle.',
+    how: 'A walk, a workout or your Floor sessions. Moving helps with stress, and gives restless energy somewhere to go.',
   },
 ]
 
@@ -213,12 +221,12 @@ export const MILESTONE_NOTE: Record<number, string> = {
   1: 'The first day is the hardest decision. You made it.',
   3: 'Three days. The first urges are often the loudest. You rode them out.',
   7: 'One full week. A real habit change has started.',
-  14: 'Two weeks. Many men say urges come less often from here.',
+  14: 'Two weeks. You have now handled every day of the week twice.',
   21: 'Three weeks. New routines are starting to stick.',
   30: 'A whole month. This is a big deal. Be proud.',
   45: 'Six weeks. Keep your guard up on good days too.',
   60: 'Two months. You are proving who you are.',
-  90: 'Ninety days. The classic goal. Most men feel a clear difference by now.',
+  90: 'Ninety days. The classic goal, and you got there.',
   120: 'Four months. This is just how you live now.',
   180: 'Half a year. Incredible discipline.',
   270: 'Nine months. Keep going.',
@@ -417,6 +425,12 @@ export function riskiestTime(i: Insights): (typeof i.times)[number] | null {
   return top && top.count >= 2 ? top : null
 }
 
+/** True when `now` falls in the time of day where most urges and slips happen. */
+export function isRiskyNow(r: RecoveryState, now: Date = new Date()): boolean {
+  const top = riskiestTime(insights(r, now))
+  return !!top && TIME_BLOCKS[Math.floor(now.getHours() / 4)].label === top.label
+}
+
 // ── Badges ─────────────────────────────────────────────────────────────────
 
 export interface RecoveryBadge {
@@ -475,9 +489,10 @@ export function mergeRecovery(local: RecoveryState, remote: Partial<RecoveryStat
   const r = { ...defaultRecovery(local.startedAt), ...remote, events: remote.events ?? [], deletedIds: remote.deletedIds ?? [] }
   const profile = r.profileUpdatedAt > local.profileUpdatedAt ? r : local
   const deleted = new Set([...local.deletedIds, ...r.deletedIds])
+  const erasedAt = [local.erasedAt, r.erasedAt].filter((x): x is string => !!x).sort().at(-1)
   const byId = new Map<string, RecoveryEvent>()
   for (const e of [...local.events, ...r.events]) {
-    if (deleted.has(e.id)) continue
+    if (deleted.has(e.id) || (erasedAt && e.updatedAt <= erasedAt)) continue
     const have = byId.get(e.id)
     if (!have || e.updatedAt > have.updatedAt) byId.set(e.id, e)
   }
@@ -508,6 +523,7 @@ export function mergeRecovery(local: RecoveryState, remote: Partial<RecoveryStat
     profileUpdatedAt: profile.profileUpdatedAt,
     events,
     deletedIds: [...deleted].slice(-TOMBSTONE_CAP),
+    ...(erasedAt ? { erasedAt } : {}),
   }
 }
 
@@ -524,130 +540,153 @@ export interface RecoveryLesson {
 
 export const RECOVERY_LESSONS: RecoveryLesson[] = [
   {
-    id: 'dopamine',
-    title: 'How porn hijacks dopamine & tolerance',
-    tag: 'Brain science',
-    summary: 'Endless novelty floods reward pathways, leaving everyday drive dull and normal intimacy under-stimulating.',
+    id: 'habit',
+    title: 'Why it is hard to stop',
+    tag: 'Basics',
+    summary: 'Porn becomes an automatic habit. Habits can be changed.',
     points: [
-      'Supernormal novelty triggers bigger dopamine spikes than real life, so the brain gradually down-regulates dopamine receptors to compensate.',
-      'In the first 3–14 days without it, boredom, restlessness and strong cravings peak while receptors start rebalancing.',
-      'Cravings are temporary chemical signals, not orders. Each urge you ride out weakens the cue-to-habit loop.',
+      'It works like a loop: something sets you off (bored, stressed, in bed), you watch, you feel better for a moment. Your brain learns to repeat it.',
+      'There is always a new video, so there is no natural point where you stop.',
+      'The first days can feel restless. Your mood and sleep may be off for a while. That is common, and it passes.',
+      'You do not need endless willpower. Change what sets you off, and have something else ready to do.',
     ],
-    discreetTitle: 'How habits hijack focus & reward',
-    discreetSummary: 'High-stimulation loops flood reward pathways, leaving everyday focus dull and patience thin.',
+    discreetTitle: 'Why habits are hard to stop',
+    discreetSummary: 'Habits run on autopilot. They can be changed.',
     discreetPoints: [
-      'Constant novelty triggers rapid dopamine spikes, so your baseline motivation feels flat without quick hits.',
-      'In the first 3–14 days after stopping, restlessness and cravings peak while your baseline resets.',
-      'Cravings are temporary signals, not commands. Each urge you ride out weakens the loop.',
-    ],
-  },
-  {
-    id: 'pied-pelvic',
-    title: 'Erections, stamina & the pelvic floor',
-    tag: 'Sexual health',
-    summary: 'Quitting porn and training your pelvic floor work together to restore real-world erection quality and control.',
-    points: [
-      'Porn-induced erectile trouble (PIED) happens when your arousal system expects extreme visual novelty instead of touch and presence with a partner.',
-      'Compulsive sessions also keep the pelvic floor chronically tense (or pair with a tight "death grip"), which can cause fast ejaculation or weaker rigidity.',
-      'In weeks 2–6 many men notice a "flatline" (temporarily low libido). That is normal nervous-system recovery—keep doing your Floor sessions and reverse Kegels without testing yourself with porn.',
-    ],
-    discreetTitle: 'Physical recovery & calm training',
-    discreetSummary: 'Stepping away from screens and training breath and release restore steady physical control.',
-    discreetPoints: [
-      'High-stimulation habits keep the nervous system on edge and train fast, shallow tension patterns.',
-      'Pairing daily breaks from screens with slow breathing and relaxation keeps muscle tension balanced.',
-      'Periods of flat energy in weeks 2–6 are normal recalibration—stay steady with your routine.',
+      'A habit is a loop: something sets you off, you act, you feel better for a moment. Your brain learns to repeat it.',
+      'The first days can feel restless. That is common, and it passes.',
+      'You do not need endless willpower. Change what sets you off, and have something else ready to do.',
     ],
   },
   {
     id: 'urge-wave',
-    title: 'Urge surfing & the "just one peek" trap',
-    tag: 'Cravings',
-    summary: 'Urges rise like a wave, crest in minutes, and fall if you do not feed them with a peek.',
+    title: 'An urge is a wave',
+    tag: 'Urges',
+    summary: 'It comes up, gets strong, then goes down. You can wait it out.',
     points: [
-      'Checking "safe" thirst traps, social feeds or old tabs spikes dopamine just enough to make resisting 10× harder.',
-      'Use the 10-minute rule: open SOS, breathe slowly with a pelvic-floor drop, change rooms, and wait 10 minutes before making any decision.',
-      'Watch out for HALT states—Hungry, Angry, Lonely, Tired—plus boredom and late-night scrolling.',
+      'You do not have to fight it or make it go away. Notice it, breathe slowly, and let it pass.',
+      'Use the 10-minute rule: open SOS and wait 10 minutes before you decide anything. Still there? Do 10 more.',
+      'Move your body. Stand up, leave the room, get cold water.',
+      '"Just one look" is the trap. Stopping before you look is much easier than stopping after.',
     ],
-    discreetTitle: 'Riding out waves & avoiding peeks',
-    discreetSummary: 'Impulses rise like a wave, peak in minutes, and fade if you do not feed them.',
+    discreetTitle: 'An impulse is a wave',
+    discreetSummary: 'It comes up, gets strong, then goes down. You can wait it out.',
     discreetPoints: [
-      'Checking borderline feeds keeps the craving loop active and makes stopping 10× harder.',
-      'Use the 10-minute rule: open SOS, breathe slowly, change rooms, and wait 10 minutes.',
-      'Watch out for HALT states—Hungry, Angry, Lonely, Tired—plus boredom and late-night scrolling.',
+      'You do not have to fight it. Notice it, breathe slowly, and let it pass.',
+      'Use the 10-minute rule: open SOS and wait 10 minutes before you decide anything.',
+      'Move your body. Stand up, leave the room, get cold water.',
+    ],
+  },
+  {
+    id: 'triggers',
+    title: 'Know what sets you off',
+    tag: 'Triggers',
+    summary: 'Most urges start with a feeling, a place or a time.',
+    points: [
+      'Ask yourself: am I hungry, angry, lonely or tired? Fix that first.',
+      'Boredom, stress, late nights and scrolling in bed are common ones too.',
+      'Log your urges for two weeks. The Log tab will show your risky times and top triggers.',
+      'Then make one If-Then plan for your biggest trigger.',
+    ],
+    discreetTitle: 'Know what sets you off',
+    discreetSummary: 'Most impulses start with a feeling, a place or a time.',
+    discreetPoints: [
+      'Ask yourself: am I hungry, angry, lonely or tired? Fix that first.',
+      'Log for two weeks. The Log tab will show your risky times and top triggers.',
+      'Then make one If-Then plan for your biggest trigger.',
     ],
   },
   {
     id: 'slip-recovery',
-    title: 'If you slip: stop the binge cycle',
-    tag: 'Mindset',
-    summary: 'One slip does not erase weeks of brain healing. Shame fuels binges; curiosity fixes the leak.',
+    title: 'If you slip',
+    tag: 'Slips',
+    summary: 'One slip is one slip. Do not let it become a week.',
     points: [
-      'The "what-the-hell effect" turns a single slip into a multi-day binge when you decide all progress is ruined. It is not.',
-      'Every clean day you logged still built real neural pathways and self-awareness.',
-      'Log the slip calmly, spot the exact trigger, time and place, and add one concrete If-Then rule before moving on.',
+      'The dangerous thought is "I ruined it, so I may as well keep going". You did not ruin it. Stop now and today still counts for something.',
+      'Your clean days are still yours. The app keeps your best streak and your total.',
+      'Being hard on yourself makes the next slip more likely. Talk to yourself like you would to a friend.',
+      'Log it, find what set you off, and change one thing.',
     ],
-    discreetTitle: 'If you have a setback: stop the spiral',
-    discreetSummary: 'One setback does not erase weeks of progress. Shame fuels spirals; curiosity fixes the leak.',
+    discreetTitle: 'If you have a setback',
+    discreetSummary: 'One setback is one setback. Do not let it become a week.',
     discreetPoints: [
-      'Turning one setback into a week-long slide happens when you feel everything is ruined. It is not.',
-      'Every clean day you completed still strengthened your baseline habits.',
-      'Log what happened calmly, spot the trigger and time, and update one If-Then rule.',
+      'You did not ruin it. Stop now, and start again now.',
+      'The days you did are still yours. The app keeps your best streak and your total.',
+      'Log it, find what set you off, and change one thing.',
+    ],
+  },
+  {
+    id: 'erections',
+    title: 'Porn and erections',
+    tag: 'Sexual health',
+    summary: 'Some men notice better erections after stopping. It is not the only cause.',
+    points: [
+      'Some men find it hard to stay hard with a partner after a lot of porn, and say it got better when they stopped. Studies do not all agree on this.',
+      'Stress, poor sleep, alcohol, smoking and some medicines also cause erection problems.',
+      'If it keeps happening for more than a few weeks, see a doctor. Do not wait to finish a streak. It can be an early sign of heart, blood pressure or sugar problems.',
+      'Some men feel low sex drive for a while after they stop. It usually comes back. If it does not, ask a doctor.',
+    ],
+    discreetTitle: 'Your body and your health',
+    discreetSummary: 'Changes in your body are worth checking.',
+    discreetPoints: [
+      'Stress, poor sleep, alcohol and smoking affect your whole body.',
+      'If a health problem lasts more than a few weeks, see a doctor. Do not wait to finish a streak.',
     ],
   },
   {
     id: 'goal-modes',
-    title: 'No porn vs. hard mode (no porn or MO)',
-    tag: 'Strategy',
-    summary: 'Understanding both goals so you pick what genuinely fits your recovery.',
+    title: 'Which goal should I pick?',
+    tag: 'Your goal',
+    summary: 'No porn, or no porn and no masturbation. Both are fine.',
     points: [
-      '"No porn" removes all pornography and arousing screen media while allowing occasional healthy, unhurried masturbation focused on physical sensation without fantasies of porn.',
-      '"No porn or masturbation" (a 30–90 day reboot) gives overly desensitized arousal circuits a quiet reset and breaks the habit of reaching for release whenever stressed or bored.',
-      'Whichever mode you pick, avoid rushing to finish or clenching hard—keep your belly and pelvic floor relaxed.',
+      'Masturbation is normal and not bad for your health. Many men only want to stop porn.',
+      'Some men take a break from both, because one always leads to the other for them.',
+      'Pick the one you can keep. You can change it any time in the Plan tab.',
     ],
-    discreetTitle: 'Standard focus vs. strict reset',
-    discreetSummary: 'Understanding both modes so you choose what fits your recovery.',
-    discreetPoints: [
-      '"Daily focus" removes the main trigger habit while keeping expectations realistic.',
-      '"Strict reset" gives your system a full 30–90 day quiet period to reset baseline habits.',
-      'Whichever mode you pick, prioritize sleep, movement, and calm breathing.',
-    ],
+    discreetTitle: 'Which goal should I pick?',
+    discreetSummary: 'Daily focus or strict reset. Both are fine.',
+    discreetPoints: ['Pick the one you can keep.', 'You can change it any time in the Plan tab.'],
   },
 ]
 
 export interface HelpResource {
   name: string
   detail: string
+  /** Neutral text for discreet mode. */
+  discreetDetail?: string
   contact: string
   url?: string
 }
 
 export const HELP_RESOURCES: HelpResource[] = [
   {
-    name: 'Qualified sex therapist or CBT counsellor',
-    detail: 'Helpful if compulsive use keeps returning despite blockers, or if anxiety/shame around intimacy persists.',
-    contact: 'Search AASECT (US), COSRT (UK) or a local licensed CBT therapist',
+    name: 'In danger, or thinking about hurting yourself?',
+    detail: 'Call your local emergency number now. In the US and Canada call or text 988. In the UK and Ireland call Samaritans on 116 123. In other countries, use this link to find a free helpline.',
+    contact: 'findahelpline.com',
+    url: 'https://findahelpline.com',
   },
   {
-    name: 'Urologist or men’s pelvic-health physio',
-    detail: 'See a doctor if erection trouble persists beyond 8–12 weeks of clean time, if morning erections are absent, or if you have pelvic pain.',
-    contact: 'Use Floor’s Printable Clinical Summary under Reports → Doctor or physio',
+    name: 'A therapist',
+    detail: 'A good step if you keep trying and cannot stop, or if it is hurting your relationship, work or mood. Look for one who works with compulsive sexual behaviour or uses CBT (a practical talking therapy).',
+    discreetDetail: 'A good step if you keep trying and cannot change a habit, or if it is hurting your relationship, work or mood. Look for one who uses CBT (a practical talking therapy).',
+    contact: 'Ask your doctor, or search near you',
   },
   {
-    name: 'SAMHSA National Helpline (US)',
-    detail: 'Free, confidential 24/7 treatment referral and information service for behavioral/addiction support.',
-    contact: 'Call or text 1-800-662-4357',
-  },
-  {
-    name: '988 Suicide & Crisis Lifeline (US & Canada)',
-    detail: 'If urges or shame ever spiral into hopelessness or thoughts of self-harm, talk to someone immediately.',
-    contact: 'Call or text 988 (UK: NHS 111 / Samaritans 116 123)',
+    name: 'A doctor',
+    detail: 'For erection problems that last more than a few weeks, pain, or feeling low most days.',
+    discreetDetail: 'For any health problem that lasts more than a few weeks, pain, or feeling low most days.',
+    contact: 'Your GP or family doctor',
   },
   {
     name: 'SMART Recovery',
-    detail: 'Free, science-based (CBT/REBT) peer support meetings for breaking compulsive habits without dogma.',
+    detail: 'Free group meetings, online and in person, for people changing any kind of habit.',
     contact: 'smartrecovery.org',
     url: 'https://smartrecovery.org',
+  },
+  {
+    name: 'SAMHSA helpline (US only)',
+    detail: 'Free and private, 24 hours a day. They help you find treatment and support near you.',
+    contact: 'Call 1-800-662-4357',
   },
 ]
 

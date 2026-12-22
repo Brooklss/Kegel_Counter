@@ -4,9 +4,12 @@ export function quitCopy(discreet: boolean) {
   return {
     tab: discreet ? 'Focus' : 'Quit',
     title: discreet ? 'Focus' : 'Quit porn',
-    subtitle: discreet ? 'Build calm daily habits and stay on track.' : 'Track clean time, ride out urges, and rewire your habits.',
+    subtitle: discreet ? 'Build calm daily habits and stay on track.' : 'Track clean days, beat urges, and build better habits.',
     streakNoun: discreet ? 'Focus streak' : 'Clean streak',
-    cleanDay: discreet ? 'On track' : 'Clean day',
+    cleanDay: discreet ? 'On track' : 'Clean',
+    cleanDays: discreet ? 'Good days' : 'Clean days',
+    /** Badge text with neutral words in discreet mode. */
+    badge: (s: string) => (discreet ? s.replace(/clean/g, 'on track').replace(/an urge/g, 'an impulse').replace(/urges/g, 'impulses').replace(/slip/g, 'setback') : s),
     urgeNoun: discreet ? 'distraction' : 'urge',
     urgeTitle: discreet ? 'Impulse' : 'Urge',
     urgesPlural: discreet ? 'impulses handled' : 'urges beaten',
@@ -25,10 +28,10 @@ export function quitCopy(discreet: boolean) {
     goalDesc: (g: QuitGoal) =>
       discreet
         ? g === 'porn'
-          ? 'Stay off distracting media while keeping balanced daily routines.'
-          : 'Full 30–90 day quiet reset from high-stimulation triggers.'
+          ? 'Stay off the things that distract you.'
+          : 'A full break, for as long as you choose.'
         : g === 'porn'
-          ? 'Cut out pornography and explicit feeds completely.'
-          : 'Hard mode reboot: avoid both porn and solo masturbation while resetting sensitivity.',
+          ? 'No porn sites, videos, pictures or explicit feeds.'
+          : 'A full break from both. Sex with a partner is fine.',
   }
 }

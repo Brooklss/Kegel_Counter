@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Button, Sheet, Slider } from '@/components/ui'
-import { logSlip, logUrge } from '@/data/recovery'
-import { PLACES, TRIGGERS } from '@/domain/recovery'
+import { logSlip, logUrge, useRecovery } from '@/data/recovery'
+import { PLACES, triggerLabel, TRIGGERS, urges } from '@/domain/recovery'
+import { dayKey } from '@/domain/stats'
 import { cx } from '@/lib/cx'
 import { quitCopy } from './labels'
 
@@ -19,6 +20,9 @@ export function LogUrgeSheet({
   onSaved?: () => void
 }) {
   const copy = quitCopy(discreet)
+  const recovery = useRecovery()
+  // Only the first three a day earn XP (see recoveryXp).
+  const earnsXp = urges(recovery).filter((u) => dayKey(u.at) === dayKey(new Date())).length < 3
   const [intensity, setIntensity] = useState(3)
   const [triggers, setTriggers] = useState<string[]>([])
   const [place, setPlace] = useState<string | undefined>()
@@ -42,9 +46,9 @@ export function LogUrgeSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Log ${copy.urgeNoun} beaten (+10 XP)`}>
+    <Sheet open={open} onClose={onClose} title={`Log ${copy.urgeNoun} beaten${earnsXp ? ' (+10 XP)' : ''}`}>
       <p className="text-sm text-ink-2 mb-4">
-        Every {copy.urgeNoun} you ride out rewires your brain. Spot the pattern so the next one is even easier.
+        Well done. Add what set it off, so you can see your patterns later.
       </p>
 
       <Slider
@@ -74,7 +78,7 @@ export function LogUrgeSheet({
                   on ? 'bg-surface-2 border-accent/60 text-ink' : 'border-line bg-surface text-ink-3 hover:text-ink-2',
                 )}
               >
-                {t}
+                {triggerLabel(t, discreet)}
               </button>
             )
           })}
@@ -156,6 +160,9 @@ export function LogSlipSheet({
 
   const toggle = (t: string) => setTriggers((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]))
 
+  const startedAt = useRecovery().startedAt
+  const tooEarly = when === 'earlier' && !!customAt && new Date(customAt).toISOString() < startedAt
+
   const save = () => {
     const raw = when === 'earlier' && customAt ? new Date(customAt) : null
     const at = raw && raw.getTime() <= Date.now() ? raw.toISOString() : undefined
@@ -173,7 +180,7 @@ export function LogSlipSheet({
   return (
     <Sheet open={open} onClose={onClose} title={`Log a ${copy.slipNoun}`}>
       <p className="text-sm text-ink-2 mb-4">
-        Being honest beats hiding. A {copy.slipNoun} restarts the current timer, but it never erases the clean days you already built. Spot the leak and move forward.
+        It takes guts to log this. The timer starts again, but your clean days and best streak stay. Find what set you off and keep going.
       </p>
 
       <div className="flex gap-2 mb-4">
@@ -202,6 +209,7 @@ export function LogSlipSheet({
           className="mb-4 w-full h-10 rounded-xl border border-line bg-surface-2 px-3 text-sm text-ink tabular"
         />
       )}
+      {tooEarly && <p className="-mt-2 mb-4 text-xs text-warn">That is before you started tracking, so it doesn't count. Pick a later time.</p>}
 
       <div>
         <div className="text-xs text-ink-3 mb-2">What led to it?</div>
@@ -219,7 +227,7 @@ export function LogSlipSheet({
                   on ? 'bg-surface-2 border-warn/60 text-ink' : 'border-line bg-surface text-ink-3 hover:text-ink-2',
                 )}
               >
-                {t}
+                {triggerLabel(t, discreet)}
               </button>
             )
           })}
@@ -266,8 +274,8 @@ export function LogSlipSheet({
       />
 
       <div className="grid gap-2 mt-5">
-        <Button variant="danger" onClick={save}>
-          Reset streak &amp; save lesson
+        <Button onClick={save} disabled={tooEarly}>
+          Save and start again
         </Button>
         <Button variant="secondary" onClick={onClose}>
           Cancel
