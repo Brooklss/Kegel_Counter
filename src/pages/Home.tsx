@@ -288,13 +288,13 @@ export default function HomePage() {
       <SectionTitle>Explore</SectionTitle>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {showRetest && <QuickLink to="/baseline" icon="target" title="Re-test" body="4 weeks since your last baseline" highlight />}
-        {/* Start-stop is masturbation practice with sensual reading: hidden for the no-masturbation goal. */}
+        {/* Start-stop is masturbation practice: hidden for the no-masturbation goal. */}
         {!(recovery.enabled && recovery.goal === 'porn-mo') && (
           <QuickLink
             to="/practice"
             icon="compass"
             title={state.settings.discreet ? 'Pacing' : 'Start-Stop'}
-            body={state.settings.discreet ? 'Warm-up, pacing & reading' : 'Stamina trainer, warm-up & reads'}
+            body={state.settings.discreet ? 'Warm-up & pacing' : 'Stamina trainer & warm-up'}
           />
         )}
         <QuickLink to="/rhythm" icon="waves" title="Rhythm" body="Follow the line, test your timing" />

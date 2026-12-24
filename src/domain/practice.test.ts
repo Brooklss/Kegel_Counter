@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   defaultPractice,
-  generateImaginationPrompt,
   mergePractice,
   practiceStats,
   practiceXp,
-  SENSUAL_SCENES,
   type PracticeSession,
   type SavedStory,
 } from './practice'
@@ -28,7 +26,7 @@ const session = (id: string, day: string, extra: Partial<PracticeSession> = {}):
 const story = (id: string, title: string, updatedAt: string): SavedStory => ({
   id,
   title,
-  body: 'Warm slow story text.',
+  body: 'Text.',
   createdAt: iso('2026-12-01'),
   updatedAt,
 })
@@ -80,16 +78,5 @@ describe('practice domain', () => {
     expect(merged.sessions.map((x) => x.id)).toEqual(['a', 'c'])
     expect(merged.stories).toHaveLength(1)
     expect(merged.stories[0].title).toBe('Newer')
-  })
-
-  it('provides sensual reading scenes and prompt generator', () => {
-    expect(SENSUAL_SCENES.length).toBeGreaterThanOrEqual(10)
-    for (const sc of SENSUAL_SCENES) {
-      expect(sc.paragraphs.length).toBeGreaterThanOrEqual(3)
-    }
-    const p1 = generateImaginationPrompt(1)
-    const p2 = generateImaginationPrompt(10)
-    expect(p1.length).toBeGreaterThan(30)
-    expect(p1).not.toBe(p2)
   })
 })

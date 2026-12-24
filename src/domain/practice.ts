@@ -1,7 +1,7 @@
 import { dayKey } from './stats'
 
-// Guided Start-Stop stamina practice, warm-up aid, and slow-burn sensual reading
-// (plus custom user-saved stories). Pure data & logic, local-first & syncable.
+// Guided Start-Stop stamina practice and warm-up aid. Pure data & logic,
+// local-first & syncable. No erotic text here: it can trigger a relapse.
 
 export type ResponseLevel = 'soft' | 'partial' | 'firm'
 export type PaceQuality = 'light' | 'medium' | 'rushed'
@@ -23,6 +23,7 @@ export interface PracticeSession {
   updatedAt: string
 }
 
+/** From the removed reading library. Nothing shows or adds these; kept so sync doesn't drop what people wrote. */
 export interface SavedStory {
   id: string
   title: string
@@ -100,190 +101,13 @@ export const SLOW_START_TIPS: SlowStartTip[] = [
   },
   {
     title: 'Stop checking "is it working yet?"',
-    body: 'Watching yourself triggers adrenaline, which literally tightens blood vessels. Put attention on warmth, breathing, or reading a slow story instead of judging firmness.',
+    body: 'Watching yourself triggers adrenaline, which literally tightens blood vessels. Put attention on warmth and slow breathing instead of judging firmness.',
   },
   {
     title: 'Use warmth, lubrication & a light touch',
     body: 'A dry, tight "death grip" desensitizes nerves. Warm hands, water-based lube or lotion, and slow feather-light motion help wake up natural sensitivity.',
   },
 ]
-
-// ── Slow-burn sensual reading & imagination prompts ────────────────────────
-
-export interface SensualScene {
-  id: string
-  title: string
-  mood: 'Slow & warm' | 'Playful' | 'Morning' | 'Quiet closeness'
-  readMinutes: number
-  paragraphs: string[]
-}
-
-export const SENSUAL_SCENES: SensualScene[] = [
-  {
-    id: 'rain-window',
-    title: 'Rain against the bedroom glass',
-    mood: 'Slow & warm',
-    readMinutes: 2,
-    paragraphs: [
-      'Rain taps a steady rhythm against the dark window while the room stays warm under a heavy duvet. Neither of you has anywhere to be for the next hour. Her back is pressed softly against your chest, breathing unhurried and deep.',
-      'Your hand rests at the curve of her waist—not grabbing, not rushing—just feeling the warmth of skin rise and fall with every breath. When she shifts closer and tilts her head back to meet your mouth, the kiss is slow enough that you taste the warmth of it.',
-      'Her fingers lace into yours and guide your palm slowly higher along her ribs. You notice how light the pressure can be when there is no clock ticking—just fingertips tracing collarbones, neck, and the soft heat of her breath against your ear.',
-    ],
-  },
-  {
-    id: 'sunday-morning',
-    title: 'Late Sunday sunlight',
-    mood: 'Morning',
-    readMinutes: 2,
-    paragraphs: [
-      'Pale sunlight cuts across the sheets, warming your legs before either of you fully wakes. She turns toward you half-asleep, hair falling over one shoulder, and lets out a quiet sigh as your arm drapes over her hip.',
-      'There is no rush to prove anything. Her palm moves lazily down your chest and rests low on your stomach, fingers warm and unhurried. Every slow brush makes your breath lengthen into your belly instead of speeding up.',
-      'When she leans in to kiss your collarbone and whispers how good this feels first thing in the morning, you let your shoulders sink into the mattress and stay right with the warmth of her skin.',
-    ],
-  },
-  {
-    id: 'couch-close',
-    title: 'After everyone leaves',
-    mood: 'Playful',
-    readMinutes: 2,
-    paragraphs: [
-      'The front door clicks shut, leaving the apartment quiet and softly lit by a single lamp in the corner. She walks back toward the couch with a half-smile, kicking off her shoes and sitting sideways across your lap.',
-      'Her hands cup your face while she kisses you—light at first, then lingering until you feel your pulse slow and deepen. Her fingers slide into the hair at the back of your neck as the weight of her thighs settles softly against yours.',
-      'When she pulls back an inch, her forehead rests against yours, both of you smiling and breathing softly. She traces a slow line down your chest under your shirt, taking all the time in the world.',
-    ],
-  },
-  {
-    id: 'shower-steam',
-    title: 'Steam and warm hands',
-    mood: 'Slow & warm',
-    readMinutes: 2,
-    paragraphs: [
-      'Warm water runs steadily over your shoulders as steam fills the glass. She steps in behind you, pressing her cheek gently against your shoulder blade while her palms smooth warm soap slowly across your chest and hips.',
-      'You lean back into her touch and exhale slowly. When you turn around to face her, water beads across her collarbones and lips. You take her wrists gently, then run your palms down the slick curve of her back.',
-      'Nothing feels frantic. The heat of the water keeps every muscle loose and relaxed while she tilts her face up, eyes dark and focused completely on you.',
-    ],
-  },
-  {
-    id: 'hotel-night',
-    title: 'Quiet floor above the city',
-    mood: 'Quiet closeness',
-    readMinutes: 2,
-    paragraphs: [
-      'City lights hum faintly twenty floors below the curtains. She sits on the edge of the crisp white bed, pulling you gently by the belt loop until you are standing right between her knees.',
-      'Her palms slide slowly up your sides under your shirt, fingers tracing every rib. She looks up at you with quiet certainty—no rush, no distraction, phones left untouched across the room.',
-      'When you lean down to kiss her neck, her breath catches softly against your shoulder and her hands tighten slightly around your waist, inviting you to slow down even more.',
-    ],
-  },
-  {
-    id: 'kitchen-counter',
-    title: 'Midnight tea and eye contact',
-    mood: 'Playful',
-    readMinutes: 2,
-    paragraphs: [
-      'The kitchen is dim except for the warm glow above the stove. She leans back against the counter in an oversized T-shirt, watching you walk over with a quiet smile that says she already knows what she wants.',
-      'You step into her space and rest one hand lightly on the small of her back. The cotton is soft and warm against your palm. She rests both hands on your chest, feeling your heart steady out.',
-      'Her lips brush yours once, twice, teasingly slow, until she laughs softly against your mouth and pulls you closer by the collar.',
-    ],
-  },
-  {
-    id: 'massage-oil',
-    title: 'Warm oil, slow hands',
-    mood: 'Slow & warm',
-    readMinutes: 2,
-    paragraphs: [
-      'A single candle flickers on the nightstand. You warm a few drops of lotion between your palms before resting them smoothly across her shoulders, working slowly down along her spine.',
-      'She lets out a long exhale into the pillow as the tension melts out of her back. Your thumbs trace the curve of her lower back and hips with light, steady pressure.',
-      'When she rolls onto her side to face you, her eyes are half-closed and calm. She reaches out and lets her fingertips drift slowly down your forearm and ribs, returning the exact same patience.',
-    ],
-  },
-  {
-    id: 'backseat-rain',
-    title: 'Parked overlooking the coast',
-    mood: 'Quiet closeness',
-    readMinutes: 2,
-    paragraphs: [
-      'Mist blurs the windshield while the radio hums low. She unbuckles and slides closer across the center, pulling your jacket open so she can tuck her cold hands inside against your warm shirt.',
-      'You wrap an arm around her shoulders and feel her shiver settle into warmth. She tips her chin up, kissing the corner of your jaw before finding your mouth slowly.',
-      'The world outside feels miles away—only breath, shared heat, and the unhurried rhythm of her fingers tracing your collarbone.',
-    ],
-  },
-  {
-    id: 'dance-living-room',
-    title: 'Slow song in the dark',
-    mood: 'Quiet closeness',
-    readMinutes: 2,
-    paragraphs: [
-      'A slow record plays softly in the living room. You hold her close enough that your hips move together easily, one hand resting flat against the center of her back.',
-      'Her cheek stays tucked against your neck. Every few seconds her lips brush softly below your ear, sending a calm wave of heat down your spine without making you rush.',
-      'You keep breathing low and steady, letting her set the pace as she slides her palms slowly down your chest.',
-    ],
-  },
-  {
-    id: 'beach-dusk',
-    title: 'Salt air after sunset',
-    mood: 'Morning',
-    readMinutes: 2,
-    paragraphs: [
-      'Evening air cools the porch while your skin still holds the warmth of the afternoon sun. She sits between your knees on the wide lounge chair, leaning back against your chest under one shared blanket.',
-      'Your hands rest comfortably over hers as the ocean rolls softly in the distance. Every time she shifts back against you and sighs, you feel how effortless closeness is when nothing is forced.',
-      'She turns her face to catch your lips in a long, unhurried kiss that tastes faintly of salt and summer night.',
-    ],
-  },
-  {
-    id: 'waking-touch',
-    title: 'Five more minutes before the alarm',
-    mood: 'Morning',
-    readMinutes: 2,
-    paragraphs: [
-      'Gray dawn light fills the curtains twenty minutes before the alarm. You wake up already turned toward her, the warmth of her back curled neatly against your chest.',
-      'Your hand glides softly from her hip down along the warm curve of her thigh, slow enough to feel every inch of skin. She murmurs softly and presses back into your palm.',
-      'Without saying a word, she turns in your arms and rests her warm forehead against yours, breathing together in the quiet room.',
-    ],
-  },
-  {
-    id: 'eye-contact-breath',
-    title: 'Unhurried presence',
-    mood: 'Slow & warm',
-    readMinutes: 2,
-    paragraphs: [
-      'She sits facing you cross-legged on the bed, knees touching yours, both of you taking three slow breaths together. Her hands rest lightly over your chest so she can feel every inhale.',
-      'When she leans forward to kiss you, there is zero haste—just soft lips parting, a pause to breathe, and warm palms resting along your sides.',
-      'You notice that when you stay in your body instead of racing ahead in your head, every small touch feels ten times richer and completely natural.',
-    ],
-  },
-]
-
-const PROMPT_SETTINGS = [
-  'a quiet rainstorm tapping against a bedroom window',
-  'warm early-morning sunlight across soft sheets',
-  'a dim living room lit only by a corner lamp after midnight',
-  'a warm steam-filled shower at the end of a long day',
-  'a quiet hotel room high above city lights',
-  'a warm blanket on a porch listening to waves at dusk',
-]
-
-const PROMPT_MOMENTS = [
-  'her leaning in slowly to kiss your neck while you breathe calmly into your belly',
-  'unhurried eye contact and light fingertips tracing along your ribs and waist',
-  'skin-to-skin warmth with zero clock and zero pressure to rush',
-  'whispering close to your ear as her palm moves slowly across your chest and hips',
-  'slow kissing that pauses just to catch your breath together and feel the heat build naturally',
-]
-
-const PROMPT_FOCUS = [
-  'Keep your jaw, shoulders, and pelvic floor loose; notice warmth rather than speed.',
-  'Use a feather-light touch and imagine real skin warmth instead of screens or camera angles.',
-  'Match your breath to a slow 4-second inhale and 6-second exhale while letting sensitivity build gradually.',
-  'Notice texture, weight, and steady closeness—if you jump ahead, bring attention back to slow breathing.',
-]
-
-export function generateImaginationPrompt(seed = Date.now()): string {
-  const s = Math.abs(Math.floor(seed))
-  const setting = PROMPT_SETTINGS[s % PROMPT_SETTINGS.length]
-  const moment = PROMPT_MOMENTS[Math.floor(s / 3) % PROMPT_MOMENTS.length]
-  const focus = PROMPT_FOCUS[Math.floor(s / 7) % PROMPT_FOCUS.length]
-  return `Picture ${setting} — ${moment}. ${focus}`
-}
 
 // ── Stats & XP ─────────────────────────────────────────────────────────────
 

@@ -54,7 +54,7 @@ export interface AppState {
   rhythmBest: number
   /** Quit-porn tracker (synced inside the profile row). */
   recovery: RecoveryState
-  /** Start-stop control practice & reading library (synced inside the profile row). */
+  /** Start-stop control practice (synced inside the profile row). */
   practice: PracticeState
   /** SHA-256 of the PIN that hides the quit section on this device (never synced). */
   recoveryLock?: string

@@ -28,7 +28,7 @@ export function LearnTab({ discreet, goal }: { discreet: boolean; goal: QuitGoal
             {/* The start-stop page is masturbation practice, so it doesn't belong with the no-masturbation goal. */}
             {!discreet && goal === 'porn' && (
               <Button size="sm" variant="secondary" onClick={() => navigate('/practice')}>
-                Start-Stop &amp; reading
+                Start-Stop practice
               </Button>
             )}
           </div>

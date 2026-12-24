@@ -2,7 +2,7 @@ import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-m
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { coach } from '@/audio/coach'
-import { Badge, Button, Card, Icon, IconButton, Page, PageHeader, SectionTitle, Segmented, Sheet, Stat, Toggle } from '@/components/ui'
+import { Badge, Button, Card, Icon, IconButton, Page, PageHeader, SectionTitle, Segmented, Stat, Toggle } from '@/components/ui'
 import { deletePracticeSession, savePracticeSession, updatePracticeSettings, usePractice } from '@/data/practice'
 import { useLocked, useRecovery } from '@/data/recovery'
 import { useAppState } from '@/data/store'
@@ -17,9 +17,8 @@ import { pad2 } from '@/domain/stats'
 import { cx } from '@/lib/cx'
 import { platform } from '@/platform'
 import { LockScreen } from './quit/LockScreen'
-import { StoryLibrary } from './practice/StoryLibrary'
 
-type SubTab = 'practice' | 'read' | 'log'
+type SubTab = 'practice' | 'log'
 type Stage = 'intro' | 'warmup' | 'active' | 'paused-reset' | 'rate' | 'done'
 
 const WARMUP_OPTS = [0, 60, 90, 120]
@@ -45,7 +44,7 @@ export default function PracticePage() {
   const [params, setParams] = useSearchParams()
 
   const paramTab = params.get('tab') as SubTab | null
-  const tab: SubTab = paramTab === 'read' || paramTab === 'log' ? paramTab : 'practice'
+  const tab: SubTab = paramTab === 'log' ? 'log' : 'practice'
   const setTab = (t: SubTab) => setParams(t === 'practice' ? {} : { tab: t }, { replace: true })
 
   const [stage, setStage] = useState<Stage>('intro')
@@ -55,7 +54,6 @@ export default function PracticePage() {
   const [plateaus, setPlateaus] = useState(0)
   const [pauseLeft, setPauseLeft] = useState(practice.pauseSeconds)
   const [pauseTarget, setPauseTarget] = useState(practice.pauseSeconds)
-  const [readerOpen, setReaderOpen] = useState(false)
   const [tipsOpen, setTipsOpen] = useState(false)
   const [soundOn, setSoundOn] = useState(true)
 
@@ -174,7 +172,7 @@ export default function PracticePage() {
   useEffect(() => {
     if (stage !== 'active' && stage !== 'paused-reset') return
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || readerOpen) return
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.code === 'Space') {
         e.preventDefault()
         if (stage === 'active') triggerPause()
@@ -193,7 +191,7 @@ export default function PracticePage() {
   const strictReboot = recovery.enabled && recovery.goal === 'porn-mo'
   const title = discreet ? 'Pacing practice' : 'Start-Stop practice'
   const subtitle = discreet
-    ? 'Calm warm-up, steady pacing, and saved reading.'
+    ? 'Calm warm-up and steady pacing.'
     : 'Build real stamina under arousal, reverse death-grip, and warm up without porn.'
 
   // Live fullscreen practice view
@@ -212,9 +210,6 @@ export default function PracticePage() {
             <Badge className="tabular">{plateaus} pauses</Badge>
           </div>
           <div className="flex items-center gap-1">
-            <IconButton label="Open reading aid" onClick={() => setReaderOpen(true)}>
-              <Icon name="book" size={19} />
-            </IconButton>
             <IconButton label={soundOn ? 'Mute cues' : 'Play cues'} onClick={() => setSoundOn((v) => !v)}>
               <Icon name="volume" className={cx(!soundOn && 'opacity-40')} />
             </IconButton>
@@ -238,9 +233,6 @@ export default function PracticePage() {
               <div className="w-full grid gap-2.5 mt-7">
                 <Button size="lg" onClick={() => setStage('active')}>
                   I’m ready — start active timer
-                </Button>
-                <Button variant="secondary" onClick={() => setReaderOpen(true)}>
-                  <Icon name="book" size={17} /> Open reading aid
                 </Button>
                 <Button variant="ghost" onClick={() => navigate('/play')}>
                   Not feeling it today? Switch to Floor session
@@ -266,10 +258,7 @@ export default function PracticePage() {
                 </button>
               </div>
 
-              <div className="w-full grid grid-cols-2 gap-2.5 mt-4">
-                <Button variant="secondary" onClick={() => setReaderOpen(true)}>
-                  <Icon name="book" size={17} /> Read story
-                </Button>
+              <div className="w-full grid mt-4">
                 <Button variant="secondary" onClick={() => setStage('rate')}>
                   Finish &amp; log
                 </Button>
@@ -320,10 +309,6 @@ export default function PracticePage() {
             </>
           )}
         </main>
-
-        <Sheet open={readerOpen} onClose={() => setReaderOpen(false)} title={discreet ? 'Reading' : 'Slow reading aid'}>
-          <StoryLibrary stories={practice.stories} discreet={discreet} compact />
-        </Sheet>
       </div>
     )
   }
@@ -488,7 +473,6 @@ export default function PracticePage() {
         className="mb-5 max-w-sm"
         options={[
           { value: 'practice', label: 'Practice' },
-          { value: 'read', label: 'Read' },
           { value: 'log', label: 'Log' },
         ]}
       />
@@ -502,7 +486,7 @@ export default function PracticePage() {
                 <div className="text-sm text-ink-2">
                   <div className="font-medium text-ink">You’re in Strict Reboot mode (no porn or masturbation)</div>
                   <p className="mt-1">
-                    You can still use the <strong>Warm-up breathing &amp; reading</strong> or switch to a <strong>Floor pelvic-drop session</strong>, or change your goal in{' '}
+                    You can still use the <strong>Warm-up breathing</strong> or switch to a <strong>Floor pelvic-drop session</strong>, or change your goal in{' '}
                     <Link to="/quit?tab=plan" className="text-accent underline underline-offset-4">
                       Quit → Plan
                     </Link>
@@ -598,9 +582,6 @@ export default function PracticePage() {
                   </ul>
                 )}
                 <div className="flex flex-wrap gap-2 mt-4">
-                  <Button size="sm" variant="secondary" onClick={() => setTab('read')}>
-                    <Icon name="book" size={15} /> Open reading aid
-                  </Button>
                   <Button size="sm" variant="ghost" onClick={() => navigate('/play')}>
                     Do Floor Kegel session instead
                   </Button>
@@ -625,8 +606,6 @@ export default function PracticePage() {
           </div>
         </>
       )}
-
-      {tab === 'read' && <StoryLibrary stories={practice.stories} discreet={discreet} />}
 
       {tab === 'log' && (
         <>
