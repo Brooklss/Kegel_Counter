@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cleanPractice,
   defaultPractice,
+  hasOldStories,
   mergePractice,
   practiceStats,
   practiceXp,
   type PracticeSession,
-  type SavedStory,
 } from './practice'
 
 const iso = (d: string, h = 12) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00`).toISOString()
@@ -23,13 +24,8 @@ const session = (id: string, day: string, extra: Partial<PracticeSession> = {}):
   ...extra,
 })
 
-const story = (id: string, title: string, updatedAt: string): SavedStory => ({
-  id,
-  title,
-  body: 'Text.',
-  createdAt: iso('2026-12-01'),
-  updatedAt,
-})
+/** What the removed reading library used to save. */
+const oldStories = { stories: [{ id: 's1', title: 'Old', body: 'Text.' }], deletedStoryIds: ['s0'] }
 
 describe('practice domain', () => {
   it('computes stats within the window', () => {
@@ -60,23 +56,34 @@ describe('practice domain', () => {
     expect(practiceXp(p)).toBe(20)
   })
 
-  it('merges sessions and stories while respecting tombstones', () => {
+  it('merges sessions while respecting tombstones', () => {
     const local = {
       ...defaultPractice(),
       sessions: [session('a', '2026-12-01'), session('x', '2026-12-02')],
       deletedSessionIds: ['b'],
-      stories: [story('s1', 'Old', iso('2026-12-01'))],
-      deletedStoryIds: ['s-del'],
     }
     const remote = {
       ...defaultPractice(),
       sessions: [session('b', '2026-12-03'), session('c', '2026-12-04')],
       deletedSessionIds: ['x'],
-      stories: [story('s1', 'Newer', iso('2026-12-05')), story('s-del', 'Gone', iso('2026-12-02'))],
     }
     const merged = mergePractice(local, remote)
     expect(merged.sessions.map((x) => x.id)).toEqual(['a', 'c'])
-    expect(merged.stories).toHaveLength(1)
-    expect(merged.stories[0].title).toBe('Newer')
+  })
+
+  it('deletes old saved stories and keeps everything else', () => {
+    const saved = { ...defaultPractice(), warmupSeconds: 90, sessions: [session('a', '2026-12-01')], deletedSessionIds: ['x'], ...oldStories }
+    expect(hasOldStories(saved)).toBe(true)
+    const clean = cleanPractice(saved)
+    expect(clean).toEqual({ warmupSeconds: 90, pauseSeconds: 35, sessions: saved.sessions, deletedSessionIds: ['x'] })
+    expect(hasOldStories(clean)).toBe(false)
+    expect(cleanPractice(undefined)).toEqual(defaultPractice())
+  })
+
+  it('does not bring stories back from an account that still has them', () => {
+    const remote = { ...defaultPractice(), sessions: [session('b', '2026-12-03')], ...oldStories }
+    const merged = mergePractice(defaultPractice(), remote)
+    expect(merged.sessions.map((x) => x.id)).toEqual(['b'])
+    expect(hasOldStories(merged)).toBe(false)
   })
 })

@@ -23,24 +23,11 @@ export interface PracticeSession {
   updatedAt: string
 }
 
-/** From the removed reading library. Nothing shows or adds these; kept so sync doesn't drop what people wrote. */
-export interface SavedStory {
-  id: string
-  title: string
-  body: string
-  mood?: string
-  favorite?: boolean
-  createdAt: string
-  updatedAt: string
-}
-
 export interface PracticeState {
   warmupSeconds: number
   pauseSeconds: number
   sessions: PracticeSession[]
   deletedSessionIds: string[]
-  stories: SavedStory[]
-  deletedStoryIds: string[]
 }
 
 export function defaultPractice(): PracticeState {
@@ -49,10 +36,26 @@ export function defaultPractice(): PracticeState {
     pauseSeconds: 35,
     sessions: [],
     deletedSessionIds: [],
-    stories: [],
-    deletedStoryIds: [],
   }
 }
+
+/**
+ * Practice data from storage, a backup or the cloud, keeping only the fields we still use.
+ * This is what deletes stories saved in the removed reading library.
+ */
+export function cleanPractice(raw: Partial<PracticeState> | undefined | null): PracticeState {
+  const d = defaultPractice()
+  return {
+    warmupSeconds: raw?.warmupSeconds ?? d.warmupSeconds,
+    pauseSeconds: raw?.pauseSeconds ?? d.pauseSeconds,
+    sessions: raw?.sessions ?? [],
+    deletedSessionIds: raw?.deletedSessionIds ?? [],
+  }
+}
+
+/** True if saved practice data still holds anything from the removed reading library. */
+export const hasOldStories = (raw: unknown): boolean =>
+  !!raw && typeof raw === 'object' && ('stories' in raw || 'deletedStoryIds' in raw)
 
 // ── Arousal scale & getting-started help ───────────────────────────────────
 
@@ -165,13 +168,10 @@ function mergeList<T extends { id: string; updatedAt: string }>(
 export function mergePractice(local: PracticeState, remote: Partial<PracticeState> | undefined | null): PracticeState {
   if (!remote || typeof remote !== 'object') return local
   const delSessions = new Set([...local.deletedSessionIds, ...(remote.deletedSessionIds ?? [])])
-  const delStories = new Set([...local.deletedStoryIds, ...(remote.deletedStoryIds ?? [])])
   return {
     warmupSeconds: remote.warmupSeconds ?? local.warmupSeconds,
     pauseSeconds: remote.pauseSeconds ?? local.pauseSeconds,
     sessions: mergeList(local.sessions, remote.sessions ?? [], delSessions, (x) => x.at),
     deletedSessionIds: [...delSessions].slice(-TOMBSTONE_CAP),
-    stories: mergeList(local.stories, remote.stories ?? [], delStories, (x) => x.createdAt),
-    deletedStoryIds: [...delStories].slice(-TOMBSTONE_CAP),
   }
 }

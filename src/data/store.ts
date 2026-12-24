@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { newProgramState } from '@/domain/engine'
-import { defaultPractice, type PracticeState } from '@/domain/practice'
+import { cleanPractice, defaultPractice, hasOldStories, type PracticeState } from '@/domain/practice'
 import { defaultRecovery, type RecoveryState } from '@/domain/recovery'
 import type { BaselineTest, ProgramDef, ProgramState, SessionLog } from '@/domain/types'
 import { platform } from '@/platform'
@@ -162,10 +162,12 @@ export const store = {
           deletedProgramIds: rest.deletedProgramIds ?? [],
           settings: { ...d.settings, ...settings },
           recovery: { ...d.recovery, ...rest.recovery },
-          practice: { ...d.practice, ...rest.practice },
+          practice: cleanPractice(rest.practice),
         }
         // The postpartum program was retired; move anyone on it to Foundations at the same level.
         if (state.program.programId === 'postpartum') state = { ...state, program: { ...state.program, programId: 'beginner' } }
+        // Overwrite the stored copy now, so deleted stories don't sit on the device until the next change.
+        if (hasOldStories(rest.practice)) await persistNow()
       }
     } catch (e) {
       console.warn('Could not load saved data', e)

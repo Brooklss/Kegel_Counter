@@ -39,6 +39,5 @@ export function resetPracticeData() {
   setPractice((p) => ({
     ...defaultPractice(),
     deletedSessionIds: [...new Set([...p.deletedSessionIds, ...p.sessions.map((s) => s.id)])],
-    deletedStoryIds: [...new Set([...p.deletedStoryIds, ...p.stories.map((s) => s.id)])],
   }))
 }
